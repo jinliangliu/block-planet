@@ -30,6 +30,26 @@ const REGION_TITLES := {
 	"all": "四大洋",
 }
 
+## D-099 P0-2：稀有度 → ★（1-5 颗）。只读展示，只在已钓到的格子上出现；
+## 与 FishingGear.RARITY_WEIGHT 五档一致，不显示未钓到的稀有鱼空槽以免焦虑。
+const RARITY_STARS := {
+	"common": "★",
+	"uncommon": "★★",
+	"rare": "★★★",
+	"epic": "★★★★",
+	"legendary": "★★★★★",
+}
+
+## D-099 P0-1：食性 tag → 儿童向中文（水深用 FishingGear.band_title(depth)）。
+const TAG_ZH := {
+	"reef_fish": "礁鱼",
+	"small_fish": "小鱼",
+	"predator": "掠食鱼",
+	"bottom_fish": "底层鱼",
+	"schooling": "群游鱼",
+	"big_fish": "大鱼",
+}
+
 ## 控件引用（不是玩家态数据容器，允许跨 open() 生命周期持有）。
 var _cells: Dictionary = {}            # fish_id -> Label
 var _group_titles: Dictionary = {}     # region_id -> Label
@@ -167,7 +187,8 @@ func _build_group(parent: VBoxContainer, region_id: String) -> void:
 
 func _make_cell() -> Label:
 	var cell := Label.new()
-	cell.custom_minimum_size = Vector2(124, 72)
+	# D-099：新增第 4 行「水深 · 食性」，高度 72 → 88（13px 字一行 + 余量）。
+	cell.custom_minimum_size = Vector2(124, 88)
 	cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cell.add_theme_font_size_override("font_size", 13)
 	cell.add_theme_color_override("font_color", FishingGearUI.BODY_COLOR)
@@ -229,8 +250,18 @@ func _apply_cell(id: String, region_id: String, n: int) -> void:
 	var name_zh := String(fish.get("name_zh", id))
 	# 海域前缀：pacific_clownfish 与 clownfish 中文名 / 学名全同，靠前缀区分（§2.1③）。
 	var prefix := String(REGION_TITLES.get(region_id, ""))
+	# D-099 P0-1：水深 + 食性一行（纯文字科普线索，来自 fish.json 的 depth / tags）。
+	var depth_zh := FishingGear.band_title(String(fish.get("depth", "shallow")))
+	var diet_zh := ""
+	for tag_value: Variant in fish.get("tags", []):
+		var tag_zh := String(TAG_ZH.get(String(tag_value), ""))
+		if not tag_zh.is_empty():
+			diet_zh = tag_zh
+			break   # 只显示一个主食性，避免格子文案过长
+	var habit := "%s · %s" % [depth_zh, diet_zh] if not diet_zh.is_empty() else depth_zh
 	if n <= 0:
-		cell.text = "%s·%s\n？ 还没见过这条鱼" % [prefix, name_zh]
+		# 未钓到不显示 ★（避免稀有鱼空槽焦虑），但给水深/食性当「去哪找它」的线索。
+		cell.text = "%s·%s\n？ 还没见过这条鱼\n%s" % [prefix, name_zh, habit]
 		cell.modulate = Color(0.60, 0.60, 0.60, 1.0)
 		return
 	cell.modulate = Color(1, 1, 1, 1)
@@ -238,8 +269,10 @@ func _apply_cell(id: String, region_id: String, n: int) -> void:
 	var best := float(r.get("max_weight_kg", 0.0))
 	var spot_id := String(r.get("first_caught_spot", ""))
 	var spot_zh := String(FishingSystem.get_spot(spot_id).get("name_zh", spot_id))
-	cell.text = "%s·%s\n%d 次 · 最大 %.2f kg\n首次：%s" % [
-		prefix, name_zh, n, best, spot_zh]
+	# D-099 P0-2：稀有度 ★ 拼在次数行（已钓到才显示），不新增第 5 行。
+	var stars := String(RARITY_STARS.get(String(fish.get("rarity", "")), "★"))
+	cell.text = "%s·%s\n%d 次 · 最大 %.2f kg %s\n首次：%s\n%s" % [
+		prefix, name_zh, n, best, stars, spot_zh, habit]
 
 
 ## 儿童向温和文案：未集齐说「还差 N 种，慢慢来」，不用「失败 / 未完成 / 错过」。

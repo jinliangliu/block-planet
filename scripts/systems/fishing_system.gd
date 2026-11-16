@@ -365,8 +365,15 @@ func cast_preview(power: float) -> Dictionary:
 func _preview_of(distance: float, pool_by_id: Dictionary) -> Dictionary:
 	var band := FishingGear.band_of(distance)
 	var hardest: Dictionary = {}
+	# D-099 P0-3：候选名单——pool_by_id 就是 cast_preview 已过滤 weight>0 的
+	# reachable（加权池顺序，即最可能碰到的排在前面）。只取前 3 个中文名，
+	# 不展示精确概率、不展示钓不到的稀有鱼。
+	var candidate_names: Array[String] = []
 	for key: Variant in pool_by_id:
 		var entry: Dictionary = pool_by_id[key]
+		var name_zh := String(entry.get("name_zh", ""))
+		if candidate_names.size() < 3 and not name_zh.is_empty():
+			candidate_names.append(name_zh)
 		if hardest.is_empty() or int(entry.get("fight_power", 1)) \
 				> int(hardest.get("fight_power", 1)):
 			hardest = entry
@@ -378,6 +385,7 @@ func _preview_of(distance: float, pool_by_id: Dictionary) -> Dictionary:
 		"hardest_name": "",
 		"hardest_fight": 0,
 		"line_short": false,
+		"candidate_names": candidate_names,
 	}
 	if hardest.is_empty():
 		return out

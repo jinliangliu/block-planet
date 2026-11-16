@@ -107,6 +107,22 @@ func _ready() -> void:
 
 func open() -> void:
 	visible = true
+	# D-099：现取刷新钓获角标。图鉴卡片是「建一次、按筛选切显隐」（见 :16-17），
+	# 不随筛选重建，故必须在这里按当前槽重读 catch_count 标量写回角标——与收集册
+	# open()→refresh() 同一范式。绝不缓存 record_of() 子字典（D-086 整体替换语义）。
+	_refresh_caught_marks()
+
+
+## D-099：按当前槽现取钓获状态刷新每张卡角标。只调 catch_count() 读 int 标量，
+## 非可钓鱼种 / 未钓到的条目一律 set_caught(false, 0) 隐藏，避免 175 张卡挂空标记。
+func _refresh_caught_marks() -> void:
+	for entry_id: String in _cards:
+		var card: EntryCard = _cards[entry_id]
+		if not BestiaryData.is_fish(entry_id):
+			card.set_caught(false, 0)
+			continue
+		var count := FishingSystem.catch_count(entry_id)
+		card.set_caught(count > 0, count)
 
 
 ## 从地图页跳进来：按该世界区域预置地区筛选，直接看到当地物种。
@@ -842,6 +858,16 @@ func _show_detail(entry: Dictionary) -> void:
 	_add_badge(BestiaryData.category_name(String(entry.get("category", ""))),
 		BestiaryData.category_color(String(entry.get("category", ""))))
 	_add_badge(String(entry.get("region_name_zh", "")), Color(0.35, 0.50, 0.62))
+
+	# D-099：第 4 个「钓获」徽章——只对可钓鱼种且已钓到时加。大熊猫等非钓鱼条目
+	# 仍是 3 个徽章（life_probe.gd:2586 钉死 ==3，不能破坏）。现取 int 标量，
+	# 不缓存 record_of() 子字典；换槽后下次 open() 会重读。
+	var entry_id := String(entry.get("id", ""))
+	if BestiaryData.is_fish(entry_id):
+		var caught := FishingSystem.catch_count(entry_id)
+		if caught > 0:
+			var best := float(FishingSystem.record_of(entry_id).get("max_weight_kg", 0.0))
+			_add_badge("🎣 已钓 %d 次 · 最大 %.2f kg" % [caught, best], Color(0.72, 0.48, 0.08))
 
 	# 3D 预览：所有人都有模型——游戏物种用真 Mob，其余用 BestiaryModel 的替身。
 	# 上一次的模型先撤走，避免多次点击后视口里叠一堆生物。

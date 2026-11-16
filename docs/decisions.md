@@ -5056,3 +5056,50 @@ A1（屏高 25.18%）、B1~B4（3D 面板四角投影目标点）、A0~A6（抖�
 - **`features/feature_flight.md:902` 欠账核对**：该处记为 D-054 遗留「首次出现的教学提示『把准星套进十字』还没做（现在靠动作词标签自解释、没接教练系统）」。**与本批次相关但不等同**：二者同属「面向儿童的 FD 十字指令性文案可用性」主题、同受 WF15 约束，且本批次引导层落在同一 `_fd._draw()` 区域；但该欠账是**首次一次性教学提示 / 教练系统接入**，本批次 §5 明确「不新增第二套常显文字层、不新增节点」，**未实现该一次性教学提示，也不改 `features/feature_flight.md` 的结论**。此处仅登记关联、留作后续，不得视为已结案。
 - **返航功能可发现性欠账（未实现，待后续立项）**：一键返航入口为 `KEY_N` 与触屏「返航」按钮；PC 端缺少首次引导（本批次未新增第二套常显文字层 / 节点，亦未接入 `FlightTeaching` 教学状态机）。触屏按钮文字、手册键位表、FD 引导层「返航中 · 轻触任一操纵杆可接管」为现有可发现路径。**本批次未做 PC 首次引导**，由 `docs/device-visual-checklist.md` K 组真机目检后单独立项；不得据 D-098 推定其已实现。
 - **测试覆盖欠账（独立只读复核识别，本批次不补断言）**：`latch-review` 只读复核确认生产代码无需追加改动——迟滞区间 `[110, 150]` 自洽、`reset()` 覆盖激活 / 主动取消 / 玩家接管 / 失速 / 燃油耗尽 / 熄火 / `request_level` / 下机 / 坠机 / 抵达 `ARRIVE_DIST_M` / 换槽与 D-039 传送重置全部路径，`takeover()` 与 `arrived` 不冲突，方向选择为最短路，静态层无 `Variant` 推断 / 缩进 / `class_name` / 未用参数隐患。但 `tests/return_autopilot_probe.gd` 的 A / B / C 全段跑在 `use_player_input = false` ⇒ `_apply_autopilot()` 的 `live` 判据恒假，**生产环境 `live = true` 下「方向锁定 × 玩家接管」交互零断言覆盖**；另缺迟滞保持（`dev = -130` 落在 `[110,150]`）、开区间阈值（恰好 `150` 不锁 / 恰好 `110` 不解锁）、解锁后反向重锁、`clear → 重新激活` 清态等构造式断言。**本批次裁决不补**：整轮 3067 PASS 的证据与当前代码 / 探针版本一一对应，补断言后若不重跑整轮即破坏证据链，而该缺口纯属测试加固、非功能缺陷；登记欠账，下一批次连同 K 组真机目检一起补断言并单支重跑。另低优先项：`craft.place()` / `set_piloted(true)` 不自清 `_turn_dir`（当前所有激活 / 解除路径均经过 `set_autopilot_target()` / `clear_autopilot()`，故无实害）。
+
+---
+
+## D-099 钓鱼玩法对标《俄罗斯钓鱼4》——展示层补强 + 图鉴钓获标记（2026-11-16）
+
+### 1. 背景与裁决
+
+用户指令「钓鱼玩法参考俄罗斯钓鱼4（RF4）」。按项目惯例「给方向不是结论」，先由玩法策划两轮只读调研（现状核实 + RF4 内核拆解 + 合并方案核实），再由用户裁决范围：
+
+- **RF4 裁剪判断**：RF4 的灵魂机制（地域/水层分布、饵料影响咬口、溜鱼张力节奏、稀有度图鉴大物里程碑）本工程已实现大半，缺的是**看得见的展示层**；其硬核负担（线组精算、真实耐力条、惩罚性断线、精细手速 QTE、实时天气/气压系统、季节/夜间限定鱼、联网榜）**全部明确否决**，与 6-12 岁「失败温和、正反馈密集、无硬核 QTE」铁律冲突。核心原则：把 RF4 的每个「难点」翻译成儿童向的「线索」——预告代替试错、权重浮动代替硬门槛、荣誉代替惩罚。
+- **用户裁决**：落地 P0 三项（纯展示层）；「图鉴分工」先选「合并钓获状态进图鉴」，经核实确认 A/B 两档差一个数量级后，最终选 **A 档 = 图鉴加钓获标记、收集册保留**（B 档「取消独立收集册」会推翻已收口的 D-087，被否决）。
+
+### 2. 改动清单（7 文件，+235/−13）
+
+**图鉴线（A 档）**
+- `scripts/systems/bestiary_data.gd`：新增 `const FISHABLE_IDS: Array[String]`（20 个可钓 id，与 `data/fishing/fish.json` 的 20 条 id 静态核对 20/20 完全相等）、`static func is_fish(entry_id)`。**必须用 id 集合而非 category**：`narwhal` 是 `category=sea_animal` 但可钓；另有 5 条 `category=fish` 科普条目不可钓（南极冰鱼/腔棘鱼/大白鲨_ao/蝠鲼/鲸鲨）。双小丑鱼（`pacific_clownfish`/`clownfish`）各占一格，天然区分来源。
+- `scripts/ui/entry_card.gd`：仿 `_game_label` 加 `_caught_label` 暖金角标 + `set_caught(caught, count)`，只收 int 标量、绝不持有 `record_of()` 子字典引用。
+- `scripts/ui/bestiary_ui.gd`：`open()` 调 `_refresh_caught_marks()` 现取刷新（图鉴卡片「建一次、按筛选切显隐」，原 `open()` 只有 `visible=true`，无收集册那种 refresh 钩子——这是本批次唯一的机制层新增）；`_show_detail()` 对可钓鱼种且已钓到时加第 4 枚「🎣 已钓 N 次 · 最大 X kg」徽章，非钓鱼条目（大熊猫）仍 3 枚（保 `life_probe:2586` 判据）。
+
+**P0 三项（展示层）**
+- `scripts/ui/fishing_collection_ui.gd` `_apply_cell()`：已钓格子加稀有度 ★（common→legendary = 1→5 颗，**未钓到不显示空槽 ★ 避免焦虑**）+ 第 4 行「水深 · 食性」线索（depth/tags 儿童向中文）；格子高 72→88。
+- `scripts/ui/fishing_ui.gd`：`_cast_hint()` 把 D-083「这一层最猛：X · 拉力 N（线偏细容易断）」改为温和线索式「这一层可能有：X、Y」（消费 P0-3 候选名单）；`_rarity_stars()` 对 epic/legendary 结算加正向 ★ 高亮。
+- `scripts/systems/fishing_system.gd` `_preview_of()`：返回结构新增 `candidate_names`（最多 3 个候选中文名，取自 `cast_preview()` 已过滤 weight>0 的 reachable），保留原有全部字段（`fishing_probe` 兼容不受影响）；不展示精确概率、不展示钓不到的稀有鱼。
+
+**探针**
+- `tests/life_probe.gd` S-6 末新增 7 条 D-099 断言（大熊猫 3 徽章无角标 / 5 条不可钓科普鱼无角标 / 已钓鱼种角标与次数 / 双小丑鱼各自独立 / 详情第 4 徽章 / 构造式整体替换 journal 后 `open()` 角标刷新为未钓）。**D-010 隔离**：钓鱼日志不在 SaveGuard 快照清单内，单独快照开局路径与原文，只改内存 records 不写盘，收尾逐字节还原并置 `journal_ok=false` 挡 `FishingSystem._exit_tree()` 回写（D-089 同款坑修法），`_exit_tree()` 有兜底。
+
+### 3. 验证状态（2026-11-16 引擎实测回填）
+
+- **静态复核**：FISHABLE_IDS 与 fish.json 20/20 相等；`FishingGear.band_title` / `get_spot` / `catch_count` / `record_of` 全存在；depth（shallow/mid/deep）、rarity（5 档）、tags（6 个）与 UI 映射表一一对应无空串；`git diff --check` rc=0、零新增 `class_name`。
+- **预检（`tmp/d099_precheck.sh`，两段串行）**：无头段 `life_probe` **463 PASS** / `fishing_probe` 102 / `fishing_collection_probe` 39，全 FAIL=0、`RESTORED_OK`、零 DIFF。窗口段初跑含 `bestiary_shot` 出现 1 次 `DIFF`（`user://` 多出 `progress.json`，计数 `quiz_correct:1`）——**定位为 `bestiary_shot.gd:93` 答图鉴问答题写 Progress 的探针固有副作用，与 D-099 无关**（该探针从未进过 full 档窗口清单、从未被 D-010 验证；本批次只为验证图鉴 UI 临时加入）。已剔除该探针并清理脏 `progress.json`（备份里本就无此文件），仅重跑 `fishing_collection_shot`：**50 PASS / RESTORED_OK / 零 DIFF**。登记为工具层欠账（见 §5）。
+- **整轮 full 档 77 支（`tmp/d099_full_run.sh`，8 段串行，26m11s，HEAD=`8f76e69`，dirty=7）**：合计 **3074 PASS / 0 FAIL**。8 段逐段 `FAIL=0` / `RESTORED_OK=1` / `DIFF=0` / `SCRIPT_ERR=0`，8 段编排 `rc=0`；收尾 `profiles/` 原位、无孤儿、无残留 Godot 进程。
+- **`rc=139` 共 5 支（良性退出期 segfault，不判失败）**：`smoke_test` / `village_probe` / `crash_recover_probe` / `stuck_rescue_probe` / `world_coord_probe`，均 FAIL=0、零脚本错误；与 D-097 五例、D-098 三例同形态（按 D-093 口径）。本批次 `life_probe` 为 `rc=0`（D-098 曾为 463 PASS 同值）。
+- **对账链（逐项吻合）**：D-098 full 档基线 **3067 PASS** → D-099 `life_probe` 新增 **7** 条断言 = **3074 PASS**。探针清单未变（仍 60 无头 + 17 窗口 = 77 支），`bestiary_shot` 未纳入 full 档。
+
+### 4. 明确的边界与不做什么
+
+- 钓鱼数值/机制一行未改（D-083 儿童向放宽的脱钩率/泄力等保持）；不改任何 `data/*.json`（FISHABLE_IDS 是硬编码常量，已静态核对与 fish.json 完全一致）。
+- 不推翻 D-087 收集册（四大洋分组 + 领奖三态 + 集齐奖励闭环保留）；不影响 D-089 航海记录。
+- 静态图鉴 = 科普百科（现叠加个人钓获标记），收集册 = 个人钓获详情，分工维持。
+- RF4 的线组精算 / 耐力条 / 惩罚性断线 / QTE / 实时天气 / 季节限定 / 联网榜全部不做（见 §1）。
+
+### 5. 欠账与后续（登记，非本批次）
+
+- **`bestiary_shot` 存档隔离欠账**：该探针 `:93` 答问答题写 `progress.json`，从未进 full 档故从未暴露。若将来纳入 full 档，须先给该探针补 Progress 快照/还原（照 `life_probe` D-010 范式）或移除答题段，否则稳定制造 DIFF。本批次不补（非 D-099 引入、不在验证链内）。
+- **P1/P2 未落地**：时段软偏好（手选早/午/晚 × ±30% 软权重）、水域生态标签、天气氛围文案、放生正反馈徽章均本轮不做——P1 涉机制层、P2 无真实天气系统基础，留待用户后续单独立项。
+- **真机目检**：图鉴钓获角标/稀有度★/抛投候选名单在 16:9 与 20:9 的窄屏可读性、字号 ≥14、热区 ≥44px 仍需真机确认；窗口截图探针 `fishing_collection_shot` 已产出证据图，图鉴 UI 视觉因 `bestiary_shot` 未纳入本轮验证链，待其存档隔离修复后再补拍目检。

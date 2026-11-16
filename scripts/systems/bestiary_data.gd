@@ -46,6 +46,22 @@ const ATLAS_REGIONS := {
 const REQUIRED_FIELDS := ["id", "kingdom", "category", "name_zh", "name_en", "fact_zh"]
 const OPTIONAL_FIELDS := ["scientific"]
 
+## D-099：可钓鱼种 id 集合（严格等于 data/fishing/fish.json 的 20 条 id）。
+## 刻意用 id 集合而非 category 判断「这条图鉴条目是不是钓鱼对象」：
+##   ① narwhal（独角鲸）在 bestiary 里是 category=sea_animal，但它是可钓鱼种；
+##   ② 另有 5 条 category=fish 的科普条目不可钓（南极冰鱼/腔棘鱼/大白鲨_ao/
+##      蝠鲼/鲸鲨），用 category 会把它们误标成「可钓」。
+## 本集合 20/20 与 fish.json 的 id 完全一致（已静态核对）；同名不同 id 的两条
+## 小丑鱼（pacific_clownfish / clownfish）各占一格，天然区分来源。
+const FISHABLE_IDS: Array[String] = [
+	"pacific_clownfish", "pacific_salmon", "great_white_shark",
+	"atlantic_cod", "atlantic_mackerel", "bluefin_tuna",
+	"clownfish", "lionfish", "whale_shark_io",
+	"arctic_cod", "narwhal", "greenland_shark",
+	"pacific_mackerel", "pacific_marlin", "atlantic_herring", "atlantic_halibut",
+	"indian_mackerel", "giant_grouper", "arctic_char", "arctic_skate",
+]
+
 var manifest: Dictionary = {}
 var kingdoms: Array = []
 var regions: Array = []
@@ -257,6 +273,12 @@ func get_entry(entry_id: String) -> Dictionary:
 
 func get_entries_by_id(entry_id: String) -> Dictionary:
 	return get_entry(entry_id)
+
+
+## D-099：该图鉴条目是否是可钓鱼种。用 FISHABLE_IDS（20 个 id）判定，不用
+## category——见常量处注释的两类反例。钓获标记只对本方法返回 true 的条目显示。
+static func is_fish(entry_id: String) -> bool:
+	return FISHABLE_IDS.has(entry_id)
 
 
 func get_quiz() -> Array:

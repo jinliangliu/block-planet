@@ -19,6 +19,8 @@ const BG_SELECTED := Color(0.98, 0.90, 0.70)
 const NAME_COLOR := Color(0.28, 0.19, 0.08)
 const LATIN_COLOR := Color(0.44, 0.36, 0.24)
 const GAME_TAG_COLOR := Color(0.30, 0.52, 0.20)
+## D-099：钓获标记色（暖金），与绿色「游戏内可遇见」区分开。
+const CAUGHT_TAG_COLOR := Color(0.72, 0.48, 0.08)
 
 var entry_id: String = ""
 
@@ -27,6 +29,8 @@ var _thumb_bg: ColorRect
 var _name_label: Label
 var _latin_label: Label
 var _game_label: Label
+## D-099：钓获角标，未钓时隐藏；只写标量文本，不持有 FishingSystem 的子字典引用。
+var _caught_label: Label
 var _tint := Color(0.62, 0.47, 0.27)
 var _selected := false
 
@@ -98,6 +102,16 @@ func _init() -> void:
 	_game_label.visible = false
 	column.add_child(_game_label)
 
+	# D-099：钓获角标。与游戏标记同在右列，默认隐藏；卡片高 96px（上/下各 8px
+	# 内边距 → 内容约 80px），现有 3 行 16+11+11=38px，加第 4 行 10px 仍宽裕。
+	_caught_label = Label.new()
+	_caught_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caught_label.text = "🎣 已钓"
+	_caught_label.add_theme_font_size_override("font_size", 10)
+	_caught_label.add_theme_color_override("font_color", CAUGHT_TAG_COLOR)
+	_caught_label.visible = false
+	column.add_child(_caught_label)
+
 	_refresh_style()
 
 
@@ -127,6 +141,22 @@ func set_entry(entry: Dictionary, tint: Color, in_game: bool) -> void:
 		String(entry.get("region_name_zh", "")),
 	]
 	_refresh_style()
+
+
+## D-099：设置钓获角标。caught=false 时隐藏（非钓鱼条目 / 未钓到的鱼都不挂空标）。
+## 只接收 int 标量 count，绝不接收 FishingSystem.record_of() 的子字典引用。
+func set_caught(caught: bool, count: int) -> void:
+	_caught_label.visible = caught
+	if caught:
+		_caught_label.text = "🎣 已钓 %d 次" % count
+
+
+func caught_text() -> String:
+	return _caught_label.text
+
+
+func is_caught_visible() -> bool:
+	return _caught_label.visible
 
 
 func set_selected(selected: bool) -> void:

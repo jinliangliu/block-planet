@@ -238,19 +238,19 @@ func _tick_cast(delta: float) -> void:
 	_info_label.text = _cast_hint(distance, _cast_preview)
 
 
-## 抛投前提示：力度 / 落点 / **这一层最猛的是谁**（D-083）。
-## 最后一项是这次加的：收线是「拉力越高压得越难」的博弈，孩子没法从「深水」
-## 两个字反推出「这里有拉力 9 的大白鲨」，原来只有先白跑一趟才知道。
+## 抛投前提示：力度 / 落点 / **这一层可能碰到谁**（D-083 预告，D-099 P0-3 温和化）。
+## 收线是「拉力越高压得越难」的博弈，孩子没法从「深水」两个字反推出这里有什么；
+## D-099 起不再用「最猛 · 拉力 N」这种吓退式措辞，改列候选名单当线索，只说
+## 「可能有谁」，不展示精确概率、不预告断线吓人（线偏细仍有一句温和提醒）。
 func _cast_hint(distance: float, preview: Dictionary) -> String:
 	var head := "力度 %.0f%% —— 松手将抛到约 %.0f 米（%s）" % [
 		_power * 100.0, distance, FishingGear.band_title(FishingGear.band_of(distance))]
-	var fight := int(preview.get("hardest_fight", 0))
-	if fight <= 0:
+	var candidates: Array = preview.get("candidate_names", [])
+	if candidates.is_empty():
 		return head + "\n这一层这一竿暂时没鱼：换个鱼饵，或者改个力度。"
-	var tail := "这一层最猛：%s · 拉力 %d" % [
-		String(preview.get("hardest_name", "")), fight]
+	var tail := "这一层可能有：%s" % ", ".join(PackedStringArray(candidates))
 	if bool(preview.get("line_short", false)):
-		tail += "（线偏细，容易断——记得随时松手泄力）"
+		tail += "\n带上大鱼记得松手泄力，慢慢来。"
 	return head + "\n" + tail
 
 
@@ -453,6 +453,17 @@ func _drag_hint() -> String:
 	return "（← → 调整）"
 
 
+## D-099 P0-2：结算高亮只给 epic / legendary 两档（4★ / 5★），其余返回空串。
+## 与 FishingGear.RARITY_WEIGHT 的五档稀有度一致；只做正向荣誉，不改结算数值。
+func _rarity_stars(rarity: String) -> String:
+	match rarity:
+		"epic":
+			return "★★★★"
+		"legendary":
+			return "★★★★★"
+	return ""
+
+
 func _build_reel_stage() -> void:
 	var fish := FishingSystem.get_fish(FishingSystem.reel_state().get("fish_id", ""))
 	# 触屏没有键盘，而卸力是决定断线/跑鱼的核心机制——此前界面上写着「← → 调整」
@@ -504,7 +515,10 @@ func _build_result_stage() -> void:
 		_info_label.text = reason
 		return
 	var fish: Dictionary = _result["fish"]
-	_subtitle.text = "钓到了！"
+	# D-099 P0-2：epic / legendary 加正向 ★ 高亮（只加荣誉标识，不改数值结算、
+	# 不给普通鱼挂空星制造焦虑）。_subtitle 是新鱼种与重复钓获两条路径的共同控件。
+	var stars := _rarity_stars(String(fish.get("rarity", "")))
+	_subtitle.text = "钓到了！" + ("  " + stars if not stars.is_empty() else "")
 	if bool(_result.get("is_new_species", false)):
 		_build_unlock_card(fish)
 	else:

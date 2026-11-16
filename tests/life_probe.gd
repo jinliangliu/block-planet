@@ -30,6 +30,12 @@ var _world_existed := false
 var _world_text := ""
 var _world_restored := false
 var _world_snapshotted := false
+## D-099 图鉴钓获标记段（S-6 末）的钓鱼日志隔离：只注入内存 records 验证角标，
+## 不写盘。快照文本 + 路径，收尾逐字节还原并置 journal_ok=false 挡 _exit_tree 回写。
+var _fish_path_at_start := ""
+var _fish_text_at_start := ""
+var _fish_existed_at_start := false
+var _fish_restored := false
 ## 受保护名录里「不算图鉴物种」的三项：村民是人不是物种；蜻蜓、蝴蝶是游戏里
 ## 陪伴玩家的益虫，图鉴未收录它们的资料。给它们补条目时请一并删掉这条豁免。
 const PROTECTED_WITHOUT_ENTRY := [
@@ -2747,6 +2753,70 @@ func _run() -> void:
 			africa_hits > 0 and africa_wrong == 0,
 			"跳过来时地区筛选已落在非洲（命中 %d 种，串区 %d）" % [africa_hits, africa_wrong],
 		)
+	# ── D-099 图鉴钓获标记（A 档）──
+	# D-010 隔离：钓鱼日志不在 SaveGuard 快照清单内，这里单独快照开局路径与原文。
+	# 本段只改内存 records，不主动写盘；收尾逐字节还原 + journal_ok=false 拒写。
+	_fish_path_at_start = FishingSystem.JOURNAL_PATH
+	if FileAccess.file_exists(_fish_path_at_start):
+		_fish_existed_at_start = true
+		var ff := FileAccess.open(_fish_path_at_start, FileAccess.READ)
+		_fish_text_at_start = ff.get_as_text()
+		ff.close()
+	# 清成确定空 records（只动内存），保证断言用基线差分、不受真实存档影响。
+	FishingSystem.journal = {
+		"version": 1, "records": {}, "gear": [], "lessons_seen": [],
+		"replay": [], "stats": {},
+	}
+	# 大熊猫先开详情：非钓鱼条目必须仍是 3 个徽章（保既有 :2586 判据不炸）。
+	panel._on_card_pressed("giant_panda")
+	await get_tree().process_frame
+	_check(panel._detail_badges.get_child_count() == 3,
+		"D-099 非钓鱼条目（大熊猫）详情仍 3 徽章，未加空钓获徽章")
+	_check(panel._cards.has("giant_panda")
+		and not (panel._cards["giant_panda"] as EntryCard).is_caught_visible(),
+		"D-099 非钓鱼条目卡片无钓获角标")
+	# 5 条「category=fish 但不可钓」的科普鱼保持无钓获标记。
+	var non_fishable := [
+		"antarctic_icefish", "coelacanth", "great_white_shark_ao",
+		"manta_ray", "whale_shark",
+	]
+	var non_fish_clean := true
+	for nid: String in non_fishable:
+		var nc: EntryCard = panel._cards.get(nid) as EntryCard
+		if nc != null and nc.is_caught_visible():
+			non_fish_clean = false
+	_check(non_fish_clean, "D-099 5 条不可钓科普鱼均无钓获角标")
+	# 注入两条同名不同 id 的小丑鱼：pacific_clownfish 钓到、clownfish 未钓。
+	var recs: Dictionary = FishingSystem.journal["records"]
+	recs["pacific_clownfish"] = {"catch_count": 2, "max_weight_kg": 0.22}
+	FishingSystem.journal["records"] = recs
+	# 重新 open() 触发现取刷新（图鉴卡片建一次后不随筛选重建，靠 open 刷新角标）。
+	panel.open()
+	await get_tree().process_frame
+	var pac_card: EntryCard = panel._cards["pacific_clownfish"] as EntryCard
+	var ind_card: EntryCard = panel._cards["clownfish"] as EntryCard
+	_check(pac_card.is_caught_visible() and pac_card.caught_text().contains("2"),
+		"D-099 已钓鱼种卡片显示钓获角标与次数")
+	_check(not ind_card.is_caught_visible(),
+		"D-099 同名不同 id 的 clownfish 未钓，角标各自独立")
+	# 钓鱼鱼详情加第 4 个徽章。
+	panel._on_card_pressed("pacific_clownfish")
+	await get_tree().process_frame
+	_check(panel._detail_badges.get_child_count() == 4
+		and (panel._detail_badges.get_child(3) as Label).text.contains("已钓"),
+		"D-099 已钓鱼种详情新增钓获徽章（4 个）")
+	# 构造式换槽：整体替换 journal（D-086 语义）后重新 open，验证不缓存陈旧状态。
+	FishingSystem.journal = {
+		"version": 1, "records": {}, "gear": [], "lessons_seen": [],
+		"replay": [], "stats": {},
+	}
+	panel.open()
+	await get_tree().process_frame
+	_check(not (panel._cards["pacific_clownfish"] as EntryCard).is_caught_visible(),
+		"D-099 换槽后角标刷新为未钓（不缓存 record_of 陈旧引用）")
+	# 收尾还原钓鱼日志（D-010）：按开局路径逐字节还原 + 拒写闸。
+	_restore_fishing_journal()
+
 	hud.close_bestiary()
 	_check(not panel.is_open(), "关闭图鉴后状态复位")
 
@@ -3085,6 +3155,25 @@ func _restore_world_settings() -> void:
 ## 退出期再兜一层——探针多写出来的 world.json 会污染共享回归基线。
 func _exit_tree() -> void:
 	_restore_world_settings()
+	_restore_fishing_journal()
+
+
+## D-099 / D-010：钓鱼日志还原（幂等，正常路径与 _exit_tree 安全网共用）。
+## 只在 D-099 段记录了开局路径时才动手；按开局路径逐字节还原，置 journal_ok=false
+## 挡住 FishingSystem._exit_tree 的二次回写。
+func _restore_fishing_journal() -> void:
+	if _fish_restored or _fish_path_at_start.is_empty():
+		return
+	_fish_restored = true
+	FishingSystem.JOURNAL_PATH = _fish_path_at_start
+	if _fish_existed_at_start:
+		var rf := FileAccess.open(_fish_path_at_start, FileAccess.WRITE)
+		if rf != null:
+			rf.store_string(_fish_text_at_start)
+			rf.close()
+	elif FileAccess.file_exists(_fish_path_at_start):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_fish_path_at_start))
+	FishingSystem.journal_ok = false
 
 
 func _check(cond: bool, label: String) -> void:
