@@ -401,6 +401,9 @@ func _build_warn() -> void:
 	_warn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_warn_label.add_theme_font_size_override("font_size", 22)
 	_warn_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	# 深色描边保证警告字压在明亮天空/雪地上仍可读（横幅位置不动）。
+	_warn_label.add_theme_color_override("font_outline_color", Color(0.05, 0.07, 0.10, 0.95))
+	_warn_label.add_theme_constant_override("outline_size", 4)
 	_warn_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_warn.add_child(_warn_label)
 

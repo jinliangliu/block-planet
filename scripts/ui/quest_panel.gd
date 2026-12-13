@@ -11,10 +11,10 @@ enum Tab { QUESTS, ACHIEVEMENTS, LESSONS }
 
 const TAB_TITLES: Array[String] = ["任务", "成就", "探索课堂"]
 
-const PANEL_BG := Color(0.95, 0.92, 0.84)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
-const TITLE_COLOR := Color(0.36, 0.26, 0.13)
-const BODY_COLOR := Color(0.42, 0.32, 0.18)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
+const TITLE_COLOR := UiKit.TITLE_COLOR
+const BODY_COLOR := UiKit.BODY_COLOR
 const TAB_BG := Color(0.89, 0.85, 0.74)
 const TAB_ACTIVE := Color(0.80, 0.72, 0.55)
 const BAR_BG := Color(0.85, 0.80, 0.68)
@@ -386,13 +386,7 @@ func _on_quiz_answer(index: int) -> void:
 
 
 func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(16)
-	return style
+	return UiKit.make_panel_style()
 
 
 func _btn_style(bg: Color) -> StyleBoxFlat:

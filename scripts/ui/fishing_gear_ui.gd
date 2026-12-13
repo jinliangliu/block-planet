@@ -15,10 +15,10 @@ signal start_requested
 ## 请求打开鱼类收集册（D-087）。HUD 收到后先关钓具、再开收集册（不叠加模态）。
 signal collection_requested
 
-const PANEL_BG := Color(0.97, 0.95, 0.88)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
-const TITLE_COLOR := Color(0.32, 0.24, 0.10)
-const BODY_COLOR := Color(0.40, 0.31, 0.16)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
+const TITLE_COLOR := UiKit.TITLE_COLOR
+const BODY_COLOR := UiKit.BODY_COLOR
 const HINT_COLOR := Color(0.55, 0.46, 0.30)
 const OK_COLOR := Color(0.24, 0.50, 0.18)
 const BAD_COLOR := Color(0.70, 0.25, 0.18)
@@ -61,11 +61,8 @@ func _build() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
+	var style := UiKit.make_panel_style()
+	# 保留原有 18px 内边距，避免挤掉钓具行。
 	style.set_content_margin_all(18)
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)

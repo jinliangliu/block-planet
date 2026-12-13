@@ -25,10 +25,10 @@ signal closed
 ## beeper_enabled/wind_enabled）；难度/辅助/涂装变更时为空串，消费方按需分支。
 signal settings_changed(difficulty: int, assist_level: int, livery_index: int, changed: String)
 
-const PANEL_BG := Color(0.95, 0.92, 0.84)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
-const TITLE_COLOR := Color(0.36, 0.26, 0.13)
-const BODY_COLOR := Color(0.42, 0.32, 0.18)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
+const TITLE_COLOR := UiKit.TITLE_COLOR
+const BODY_COLOR := UiKit.BODY_COLOR
 
 var _settings: FlightSettings
 var _difficulty_buttons: Array[Button] = []
@@ -126,7 +126,7 @@ func _ready() -> void:
 	var peaceful_hint := Label.new()
 	peaceful_hint.text = "夜里不会有怪物、怪物也打不到你；但仍然会饿、会摔、飞机会摔坏。"
 	peaceful_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	peaceful_hint.add_theme_font_size_override("font_size", 13)
+	peaceful_hint.add_theme_font_size_override("font_size", 15)
 	peaceful_hint.add_theme_color_override("font_color", BODY_COLOR)
 	peaceful_box.add_child(peaceful_hint)
 	vbox.add_child(peaceful_box)
@@ -141,7 +141,7 @@ func _ready() -> void:
 	var sfx_hint := Label.new()
 	sfx_hint.text = "破坏方块、拾取、合成、受击、钓鱼咬钩都会有声音提示。"
 	sfx_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sfx_hint.add_theme_font_size_override("font_size", 13)
+	sfx_hint.add_theme_font_size_override("font_size", 15)
 	sfx_hint.add_theme_color_override("font_color", BODY_COLOR)
 	vbox.add_child(sfx_hint)
 
@@ -183,7 +183,7 @@ func _ready() -> void:
 	var hint := Label.new()
 	hint.text = "辅助稳定只在松杆时接管：放手后自动摆平机翼、压住摆头；一压杆立刻让位。"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_font_size_override("font_size", 15)
 	hint.add_theme_color_override("font_color", BODY_COLOR)
 	vbox.add_child(hint)
 
@@ -444,10 +444,4 @@ func _after_change(changed: String = "") -> void:
 
 
 func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(16)
-	return style
+	return UiKit.make_panel_style()

@@ -20,10 +20,10 @@ signal closed
 
 enum Tab { ENTRIES, QUIZ }
 
-const PANEL_BG := Color(0.95, 0.92, 0.84)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
-const TITLE_COLOR := Color(0.36, 0.26, 0.13)
-const BODY_COLOR := Color(0.42, 0.32, 0.18)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
+const TITLE_COLOR := UiKit.TITLE_COLOR
+const BODY_COLOR := UiKit.BODY_COLOR
 const CHIP_BG := Color(0.89, 0.85, 0.74)
 const CHIP_ACTIVE := Color(0.80, 0.72, 0.55)
 const DETAIL_BG := Color(0.91, 0.87, 0.77)
@@ -360,7 +360,7 @@ func _build_preview_popup() -> void:
 	head.add_child(close_btn)
 
 	_detail_latin = Label.new()
-	_detail_latin.add_theme_font_size_override("font_size", 13)
+	_detail_latin.add_theme_font_size_override("font_size", 15)
 	_detail_latin.add_theme_color_override("font_color", Color(BODY_COLOR, 0.85))
 	column.add_child(_detail_latin)
 
@@ -377,7 +377,7 @@ func _build_preview_popup() -> void:
 
 	_detail_game = Label.new()
 	_detail_game.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_game.add_theme_font_size_override("font_size", 13)
+	_detail_game.add_theme_font_size_override("font_size", 15)
 	_detail_game.add_theme_color_override("font_color", GOOD_COLOR)
 	column.add_child(_detail_game)
 
@@ -458,7 +458,7 @@ func _build_hover_popup() -> void:
 	_hover_meta.custom_minimum_size = Vector2(168.0, 0.0)
 	_hover_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hover_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hover_meta.add_theme_font_size_override("font_size", 12)
+	_hover_meta.add_theme_font_size_override("font_size", 14)
 	_hover_meta.add_theme_color_override("font_color", BODY_COLOR)
 	column.add_child(_hover_meta)
 
@@ -568,7 +568,7 @@ func _build_quiz_page() -> Control:
 	question_box.add_child(column)
 
 	_quiz_theme_label = Label.new()
-	_quiz_theme_label.add_theme_font_size_override("font_size", 13)
+	_quiz_theme_label.add_theme_font_size_override("font_size", 15)
 	_quiz_theme_label.add_theme_color_override("font_color", Color(BODY_COLOR, 0.8))
 	column.add_child(_quiz_theme_label)
 
@@ -632,7 +632,7 @@ func _build_status_bar() -> Control:
 	var hint := Label.new()
 	hint.text = "Esc 或 F2 关闭"
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_font_size_override("font_size", 15)
 	hint.add_theme_color_override("font_color", Color(BODY_COLOR, 0.7))
 	row.add_child(hint)
 	return status
@@ -900,7 +900,7 @@ func _add_badge(text: String, tint: Color) -> void:
 		return
 	var label := Label.new()
 	label.text = " " + text + " "
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", 14)
 	label.add_theme_color_override("font_color", Color(0.16, 0.12, 0.06))
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(tint, 0.30)
@@ -1021,13 +1021,7 @@ func _on_option_pressed(option: String) -> void:
 # ────────────────────────────── 样式 ──────────────────────────────
 
 func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(16)
-	return style
+	return UiKit.make_panel_style()
 
 
 func _detail_style() -> StyleBoxFlat:

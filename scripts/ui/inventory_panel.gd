@@ -11,8 +11,8 @@ signal sold(result: Dictionary)
 signal slot_hovered(slot: ItemSlot, item_id: int)
 signal slot_hover_ended
 
-const PANEL_BG := Color(0.95, 0.92, 0.84)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
 const TEXT_DARK := Color(0.20, 0.15, 0.08)
 const TEXT_BODY := Color(0.34, 0.26, 0.15)
 const TEXT_MUTED := Color(0.48, 0.40, 0.28)
@@ -194,11 +194,9 @@ func _build() -> void:
 	panel.offset_right = 300.0
 	panel.offset_top = -300.0
 	panel.offset_bottom = 300.0
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(14)
+	var style := UiKit.make_panel_style()
+	# 背包格子较宽，保留原有 22/22/16/16 自定义 margin（UiKit 默认 16），
+	# 避免左右收窄挤掉整行格子；边框/圆角收敛到 UiKit token。
 	style.content_margin_left = 22.0
 	style.content_margin_right = 22.0
 	style.content_margin_top = 16.0

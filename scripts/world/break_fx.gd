@@ -23,6 +23,35 @@ const LEAF_LIFETIME := 0.9
 const CLEANUP_DELAY := 0.4
 const PARTICLE_SIZE := 0.18
 
+## 碎屑资源缓存：按颜色复用 BoxMesh / StandardMaterial3D。
+## 儿童向高频连挖时每次破坏都新建 mesh+material 会造成反复堆分配与 GPU 资源上传；
+## 这两张静态表以 color.to_rgba32() 为键复用资源（上限 BLOCK_COLORS 8 色 + 兜底灰）。
+## Node.queue_free() 只释放节点对 Resource 的引用，静态表持有强引用，缓存不会被提前释放。
+static var _mesh_cache: Dictionary = {}
+static var _mat_cache: Dictionary = {}
+
+
+static func _material_for(color: Color) -> StandardMaterial3D:
+	var key := color.to_rgba32()
+	if _mat_cache.has(key):
+		return _mat_cache[key] as StandardMaterial3D
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 1.0
+	_mat_cache[key] = material
+	return material
+
+
+static func _mesh_for(color: Color) -> BoxMesh:
+	var key := color.to_rgba32()
+	if _mesh_cache.has(key):
+		return _mesh_cache[key] as BoxMesh
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3.ONE * PARTICLE_SIZE
+	mesh.material = _material_for(color)
+	_mesh_cache[key] = mesh
+	return mesh
+
 
 func _ready() -> void:
 	Events.block_broken.connect(_on_block_broken)
@@ -91,13 +120,11 @@ static func _make_particles(center: Vector3, color: Color, count: int, lifetime:
 	particles.scale_amount_max = 1.3
 	particles.position = center
 
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3.ONE * PARTICLE_SIZE
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	mesh.material = material
-	particles.mesh = mesh
+	# 角速度单位：度/秒（Godot 4.x CPUParticles3D 官方类参考已核实属性存在）。
+	particles.angular_velocity_min = -5.0
+	particles.angular_velocity_max = 5.0
+	# 复用缓存 mesh/material，避免每次破坏重新分配 GPU 资源。
+	particles.mesh = _mesh_for(color)
 	return particles
 
 

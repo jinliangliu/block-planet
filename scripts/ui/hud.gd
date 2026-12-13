@@ -835,8 +835,8 @@ func _build_flight_panel(root: Control) -> void:
 	_flight_panel = panel
 
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.07, 0.10, 0.60)
-	style.border_color = Color(0.86, 0.91, 0.97, 0.25)
+	style.bg_color = Color(0.05, 0.07, 0.10, 0.68)
+	style.border_color = Color(0.86, 0.91, 0.97, 0.40)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(8)
 	style.set_content_margin_all(8)
@@ -1952,19 +1952,8 @@ func _build_craft_panel(root: Control) -> void:
 	_craft_craft_button.custom_minimum_size = Vector2(128, 46)
 	_craft_craft_button.focus_mode = Control.FOCUS_NONE
 	_craft_craft_button.pressed.connect(_on_craft_pressed)
-	var btn_style := StyleBoxFlat.new()
-	btn_style.bg_color = Color(0.87, 0.72, 0.42)
-	btn_style.set_corner_radius_all(8)
-	var btn_hover := btn_style.duplicate()
-	btn_hover.bg_color = Color(0.93, 0.80, 0.52)
-	var btn_disabled := btn_style.duplicate()
-	btn_disabled.bg_color = Color(0.78, 0.74, 0.66)
-	_craft_craft_button.add_theme_stylebox_override("normal", btn_style)
-	_craft_craft_button.add_theme_stylebox_override("hover", btn_hover)
-	_craft_craft_button.add_theme_stylebox_override("pressed", btn_hover)
-	_craft_craft_button.add_theme_stylebox_override("disabled", btn_disabled)
-	_craft_craft_button.add_theme_color_override("font_color", Color(0.30, 0.20, 0.08))
-	_craft_craft_button.add_theme_color_override("font_disabled_color", Color(0.52, 0.48, 0.42))
+	# 暖金色系与米色窗体同调（与交易行「交换」/「出售」共用 UiKit token）。
+	UiKit.apply_warm_style(_craft_craft_button)
 	# 按钮锚定窗口右下角（不随右栏内容排布）。
 	wrapper.add_child(_craft_craft_button)
 	_craft_craft_button.anchor_left = 1.0

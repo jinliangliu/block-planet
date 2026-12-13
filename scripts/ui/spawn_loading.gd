@@ -18,10 +18,10 @@ const BAR_W := 520.0
 const BAR_H := 12.0
 
 ## 与设置面板同一套纸质配色（D-057），保持 UI 语言一致。
-const PANEL_BG := Color(0.95, 0.92, 0.84)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
-const TITLE_COLOR := Color(0.24, 0.18, 0.11)
-const BODY_COLOR := Color(0.42, 0.35, 0.24)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
+const TITLE_COLOR := UiKit.TITLE_COLOR
+const BODY_COLOR := UiKit.BODY_COLOR
 const BAR_TRACK := Color(0.78, 0.73, 0.62)
 const BAR_FILL := Color(0.36, 0.66, 0.32)
 
@@ -53,9 +53,8 @@ func begin(world: World, region_title: String) -> void:
 	add_child(center)
 
 	var card := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
+	var style := UiKit.make_panel_style()
+	# 保留原加载卡的 4px 边框、10px 圆角与 36/36/26/26 内边距。
 	style.set_border_width_all(4)
 	style.set_corner_radius_all(10)
 	style.content_margin_left = 36.0

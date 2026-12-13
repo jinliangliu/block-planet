@@ -6,10 +6,10 @@ extends Control
 signal closed
 signal race_requested(track_id: String, vehicle_id: String, ai_count: int, ai_difficulty: String)
 
-const PANEL_BG := Color(0.96, 0.94, 0.88)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
-const TITLE_COLOR := Color(0.34, 0.24, 0.12)
-const BODY_COLOR := Color(0.40, 0.31, 0.18)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
+const TITLE_COLOR := UiKit.TITLE_COLOR
+const BODY_COLOR := UiKit.BODY_COLOR
 const CARD_BG := Color(0.90, 0.87, 0.78)
 const CARD_SEL := Color(0.99, 0.90, 0.60)
 const LOCKED_BG := Color(0.82, 0.80, 0.76)
@@ -53,10 +53,8 @@ func _ready() -> void:
 	add_child(dim)
 
 	var card := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
+	var style := UiKit.make_panel_style()
+	# 保留原赛道卡片的 16px 圆角与 24/24/16/16 内边距，避免挤掉网格。
 	style.set_corner_radius_all(16)
 	style.content_margin_left = 24.0
 	style.content_margin_right = 24.0

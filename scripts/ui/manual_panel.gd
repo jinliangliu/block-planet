@@ -7,10 +7,10 @@ extends Control
 
 signal closed
 
-const PANEL_BG := Color(0.95, 0.92, 0.84)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
-const TITLE_COLOR := Color(0.36, 0.26, 0.13)
-const BODY_COLOR := Color(0.42, 0.32, 0.18)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
+const TITLE_COLOR := UiKit.TITLE_COLOR
+const BODY_COLOR := UiKit.BODY_COLOR
 const PAGE_BTN_BG := Color(0.89, 0.85, 0.74)
 const PAGE_BTN_ACTIVE := Color(0.80, 0.72, 0.55)
 
@@ -321,15 +321,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
-## 面板样式与储物箱完全一致：淡米底、黄铜棕描边。
+## 面板样式与储物箱完全一致：淡米底、黄铜棕描边（UiKit 统一 token）。
 func _make_panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(16)
-	return style
+	return UiKit.make_panel_style()
 
 
 func _make_btn_style(bg: Color) -> StyleBoxFlat:

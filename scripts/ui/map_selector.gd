@@ -63,8 +63,8 @@ const LANDMARK_KIND_NAMES := {
 }
 
 const BACKDROP_COLOR := Color(0.03, 0.06, 0.14, 0.97)
-const PANEL_BG := Color(0.95, 0.92, 0.84)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
 const TEXT_DARK := Color(0.28, 0.19, 0.08)
 const TEXT_BODY := Color(0.35, 0.27, 0.16)
 
@@ -1243,11 +1243,8 @@ func _build_loading_panel() -> void:
 func _make_panel(min_size: Vector2) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = min_size
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
+	var style := UiKit.make_panel_style()
+	# 地图面板原有 18px 内边距略宽于 UiKit 默认 16，覆写保持原布局。
 	style.set_content_margin_all(18)
 	panel.add_theme_stylebox_override("panel", style)
 	return panel

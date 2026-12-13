@@ -26,7 +26,7 @@ static func _paint_tile(image: Image, tile: int) -> void:
 	var ox := (tile % ATLAS_TILES) * TILE_SIZE
 	var oy := (tile / ATLAS_TILES) * TILE_SIZE
 
-	# 玻璃（瓦片 9）：不透明浅蓝边框 + 全透明中心 + 两道斜向高光，
+	# 玻璃（瓦片 9）：不透明浅蓝边框 + 全透明中心 + 局部斜向高光，
 	# 配合图集材质的 alpha scissor 渲染成「有框的透明窗」。
 	# 中心像素 RGB 保留玻璃色（alpha=0），万一在不支持透明的材质上
 	# 兜底显示为浅蓝而不是黑色。
@@ -34,13 +34,18 @@ static func _paint_tile(image: Image, tile: int) -> void:
 		for y in range(TILE_SIZE):
 			for x in range(TILE_SIZE):
 				var edge := x == 0 or x == TILE_SIZE - 1 or y == 0 or y == TILE_SIZE - 1
+				var inner := x == 1 or x == TILE_SIZE - 2 or y == 1 or y == TILE_SIZE - 2
 				var c := color
 				if edge:
 					if _hash2(x, y) % 7 == 0:
 						c = c.darkened(0.12)
 					c.a = 1.0
-				elif x - y == 4 or x - y == 5:
+				elif (x - y == 4 or x - y == 5) and x in range(3, 11):
 					c = Color(1.0, 1.0, 1.0, 0.9)
+				elif inner:
+					# 框内缘压暗做厚度；内缘属可见边框（alpha=1），透明中心仍为 x/y 2..13。
+					c = c.darkened(0.08)
+					c.a = 1.0
 				else:
 					c.a = 0.0
 				image.set_pixel(ox + x, oy + y, c)
@@ -54,6 +59,9 @@ static func _paint_tile(image: Image, tile: int) -> void:
 				var h := _hash2(x, y)
 				if h % 9 == 0:
 					c = c.darkened(0.10)
+				# 左上缘 1 px 霜边：仅 x+y<=4 的小角，避免大面积抬亮冰面。
+				if x + y <= 4:
+					c = c.lightened(0.08)
 				if x - y == 3 or x - y == 4 or x + y == 22 or x + y == 23:
 					c = Color(0.94, 0.98, 1.0)
 				image.set_pixel(ox + x, oy + y, c)
@@ -96,6 +104,89 @@ static func _paint_tile(image: Image, tile: int) -> void:
 					c = c.lightened(0.20)
 				elif (cx == 0 or cy == 0) and _hash2(x, y) % 3 == 0:
 					c = c.darkened(0.10)
+				image.set_pixel(ox + x, oy + y, c)
+		return
+
+	# 草方块侧面（瓦片 1）：上沿草皮垂坠，下半保留泥土噪点。
+	if tile == 1:
+		var grass := _tile_color(0)
+		var soil := color
+		for y in range(TILE_SIZE):
+			for x in range(TILE_SIZE):
+				var c := soil
+				var h := _hash2(x, y)
+				if h % 7 == 0:
+					c = c.darkened(0.12)
+				elif h % 11 == 0:
+					c = c.lightened(0.10)
+				var lip := 3 + _hash2(x, 99) % 2
+				if y < lip or (y == lip and _hash2(x, 7) % 5 == 0):
+					c = grass.darkened(0.06) if y == lip else grass
+				image.set_pixel(ox + x, oy + y, c)
+		return
+
+	# 矿石（瓦片 15/16/25/26）：灰岩底 + 招牌色矿簇 + 结晶闪点。
+	# 只改像素；_tile_color() 返回值不动（物品图标/小地图/掉落物依赖它）。
+	if tile == 15 or tile == 16 or tile == 25 or tile == 26:
+		var stone := Color(0.50, 0.50, 0.53)
+		var spots: Array[Vector2i] = [Vector2i(3, 4), Vector2i(11, 3),
+			Vector2i(12, 12), Vector2i(5, 11)]
+		for y in range(TILE_SIZE):
+			for x in range(TILE_SIZE):
+				var c := stone
+				var h := _hash2(x, y)
+				if h % 7 == 0:
+					c = c.darkened(0.12)
+				elif h % 11 == 0:
+					c = c.lightened(0.08)
+				for s: Vector2i in spots:
+					if Vector2(float(s.x), float(s.y)).distance_to(
+							Vector2(float(x), float(y))) <= 2.4:
+						c = color
+						if (x + y) % 4 == 0:
+							c = color.lightened(0.35)
+				image.set_pixel(ox + x, oy + y, c)
+		return
+
+	# 水（瓦片 8）：低对比横向波纹，行内按 x/4 轻微错相。
+	if tile == 8:
+		for y in range(TILE_SIZE):
+			for x in range(TILE_SIZE):
+				var c := color
+				var h := _hash2(x, y)
+				if h % 7 == 0:
+					c = c.darkened(0.12)
+				elif h % 11 == 0:
+					c = c.lightened(0.10)
+				var ripple := (y + _hash2(x / 4, 0) % 2) % 5
+				if ripple == 0:
+					c = c.lightened(0.22)
+				elif ripple == 1:
+					c = c.darkened(0.10)
+				image.set_pixel(ox + x, oy + y, c)
+		return
+
+	# 木头（瓦片 6 顶/底端面年轮，瓦片 5 侧面竖纹/树皮碎斑）。
+	if tile == 5 or tile == 6:
+		for y in range(TILE_SIZE):
+			for x in range(TILE_SIZE):
+				var c := color
+				var h := _hash2(x, y)
+				if h % 7 == 0:
+					c = c.darkened(0.12)
+				elif h % 11 == 0:
+					c = c.lightened(0.10)
+				if tile == 6:
+					var d := Vector2(float(x) - 7.5, float(y) - 7.5).length()
+					if int(d) % 3 == 0:
+						c = c.darkened(0.14)
+					if d < 2.0:
+						c = c.lightened(0.08)
+				else:
+					if x % 4 == 0:
+						c = c.darkened(0.16)
+					if x % 4 == 1 and _hash2(x, y) % 5 == 0:
+						c = c.lightened(0.08)
 				image.set_pixel(ox + x, oy + y, c)
 		return
 

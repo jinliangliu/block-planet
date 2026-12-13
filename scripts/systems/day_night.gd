@@ -24,6 +24,20 @@ const NIGHT_AMBIENT_ENERGY := 0.05
 const NIGHT_AMBIENT_COLOR := Color(0.16, 0.18, 0.32)
 const NIGHT_BACKGROUND_COLOR := Color(0.012, 0.018, 0.05)
 
+# 雾色随昼夜联动：main.tscn 原本未设 fog_color，入夜后天空压黑而远景雾仍浅蓝。
+# 硬闸理由（非审美偏好）：sky_weather_shot 正午 lum_clear 上限 0.75、余量仅 0.0061，
+# 220m 水平相机下地平线远景约占天空带 17% 样本且仍吃雾（fog_sky_affect=0 只隔离天空背景），
+# 故 FOG_DAY_COLOR 必须 ≤ DAY_BACKGROUND_COLOR，禁止抬亮，否则必然越界。
+const FOG_DAY_COLOR := Color(0.44, 0.63, 0.88)
+const FOG_DUSK_COLOR := Color(0.14, 0.15, 0.22)
+const FOG_NIGHT_COLOR := Color(0.02, 0.03, 0.07)
+
+# 入夜直射光起点：对齐白天末 maxf(lerpf(0.2,1.0,0)*sun_mul,0.2)=0.2，
+# 避免夜里第一帧从 0.35 起导致「入夜反而变亮」的反向跳变。
+const NIGHT_SUN_START := 0.2
+# 黄昏暖色斜射光：sun 较低时把日光从冷白拉向暖橙，与低角度 rotation.x 叠加。
+const GOLDEN_SUN_COLOR := Color(1.0, 0.55, 0.30)
+
 # ── 天气（D-032 打磨 Phase 5-d）────────────────────────────────
 # 只做低风险视觉向天气：晴/阴/雨 通过乘算压暗环境光与日光，并可叠加雨幕粒子。
 # 按 D-032 backlog「雷暴天气首版不做」，不含雷电与天气—气动强耦合。
@@ -44,6 +58,13 @@ const WEATHER_SUN_MUL := {
 	Weather.CLEAR: 1.0,
 	Weather.CLOUDY: 0.6,
 	Weather.RAIN: 0.35,
+}
+## 天气对距离雾密度的乘算（晴通透 / 阴略糊 / 雨更糊）。天气感只走密度，
+## 不叠到 fog_color——避免抬亮远景越过 sky_weather_shot 的 lum_clear 上限。
+const WEATHER_FOG_MUL := {
+	Weather.CLEAR: 1.0,
+	Weather.CLOUDY: 1.25,
+	Weather.RAIN: 1.7,
 }
 ## 自动轮换：每 WEATHER_SLOT 秒（真实时间）切一种天气，固定序列保证可复现。
 const WEATHER_SLOT := 150.0
@@ -183,7 +204,8 @@ func _make_cloud_texture() -> NoiseTexture2D:
 	tex.seamless = true
 	tex.noise = noise
 	# 阈值化 color_ramp（阶段 A 实测 4.6.3 支持：get_property_list 命中、set 可读回
-	# Gradient、points=4）：噪声低值透明露出蓝天、高值白云团、0.42~0.62 软过渡，
+	# Gradient、points=4）：噪声低值透明露出蓝天、高值白云团、0.46~0.58 窄软过渡，
+	# 中点仍为 0.52（与原 0.42~0.62 同），平均覆盖率近似不变而云团轮廓更利落。
 	# 解决 frequency=0.015 全屏均匀薄雾无团块的问题。保留 Gradient 默认两点
 	# (0,黑)/(1,白)，只 add_point 插软边。用 get/set 动态写且带属性存在守卫，
 	# 避免属性名不确定导致 Parse Error（T1 首轮 reflection_source 教训）。
@@ -194,8 +216,8 @@ func _make_cloud_texture() -> NoiseTexture2D:
 			break
 	if has_ramp:
 		var ramp := Gradient.new()
-		ramp.add_point(0.42, Color(0.0, 0.0, 0.0, 0.0))
-		ramp.add_point(0.62, Color(1.0, 1.0, 1.0, 1.0))
+		ramp.add_point(0.46, Color(0.0, 0.0, 0.0, 0.0))
+		ramp.add_point(0.58, Color(1.0, 1.0, 1.0, 1.0))
 		tex.set("color_ramp", ramp)
 	return tex
 
@@ -350,18 +372,23 @@ func _apply_lighting() -> void:
 		var t := _time / DAY_LENGTH
 		var sun := sin(PI * t)
 		_light.rotation_degrees.x = lerpf(-10.0, -85.0, sun)
+		_light.rotation_degrees.y = lerpf(-70.0, 70.0, t)
 		_light.light_energy = maxf(lerpf(0.2, 1.0, sun) * sun_mul, 0.2)
-		_light.light_color = Color(1.0, 0.98, 0.92) * _sky_tint
+		var warm := 1.0 - clampf(sun / 0.25, 0.0, 1.0)
+		_light.light_color = Color(1.0, 0.98, 0.92).lerp(GOLDEN_SUN_COLOR, warm * 0.75) * _sky_tint
 		if _env != null:
 			# 环境光随日落渐暗并向暮色过渡，与夜晚起始值衔接不跳变。
 			_env.ambient_light_energy = lerpf(0.35, DAY_AMBIENT_ENERGY, sun) * ambient_mul
 			_env.ambient_light_color = DAY_AMBIENT_COLOR.lerp(DUSK_AMBIENT_COLOR, 1.0 - sun) * _sky_tint
 			_env.background_color = DAY_BACKGROUND_COLOR.lerp(DUSK_BACKGROUND_COLOR, 1.0 - sun) * _sky_tint
+			# 雾色跟昼夜与区域色调；天气感只走密度，不叠到雾色上（防越 lum_clear 上限）。
+			_env.fog_light_color = FOG_DUSK_COLOR.lerp(FOG_DAY_COLOR, sun) * _sky_tint
+			_env.fog_density = 0.004 * WEATHER_FOG_MUL[weather]
 			_apply_sky(sun, weather, 0.0)
 	else:
 		var t := (_time - DAY_LENGTH) / NIGHT_LENGTH
 		_light.rotation_degrees.x = -85.0
-		_light.light_energy = lerpf(0.35, 0.04, t) * sun_mul
+		_light.light_energy = lerpf(NIGHT_SUN_START, 0.04, t) * sun_mul
 		_light.light_color = Color(0.55, 0.60, 0.85)
 		if _env != null:
 			# 夜晚：环境光与天幕压至近黑，保证"晚上天是黑的"可感知。
@@ -370,6 +397,9 @@ func _apply_lighting() -> void:
 			_env.ambient_light_energy = lerpf(0.30, NIGHT_AMBIENT_ENERGY, fade) * ambient_mul
 			_env.ambient_light_color = DUSK_AMBIENT_COLOR.lerp(NIGHT_AMBIENT_COLOR, fade)
 			_env.background_color = DUSK_BACKGROUND_COLOR.lerp(NIGHT_BACKGROUND_COLOR, fade)
+			# 夜晚雾色压近黑（与天幕同色系）；密度同样只跟天气。
+			_env.fog_light_color = FOG_DUSK_COLOR.lerp(FOG_NIGHT_COLOR, fade)
+			_env.fog_density = 0.004 * WEATHER_FOG_MUL[weather]
 			_apply_sky(0.0, weather, fade)
 
 
@@ -430,13 +460,15 @@ func _build_sky_fx() -> void:
 	_sky_root.add_child(moon)
 
 	# 星星：三层各 60 颗，不同相位错开闪烁，看起来是一点一点各自眨眼。
+	# 三层共用同一张星贴图（各自材质独立，错相位闪烁依赖各自 albedo_color.a）。
+	var star_tex := _make_star_texture()
 	for layer in range(STAR_LAYER_COUNT):
-		var mat := _make_sky_material(_make_star_texture())
+		var mat := _make_sky_material(star_tex)
 		_star_materials.append(mat)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		var quad := QuadMesh.new()
-		quad.size = Vector2(1.4, 1.4)
+		quad.size = Vector2(1.8, 1.8)
 		quad.material = mat
 		mm.mesh = quad
 		mm.instance_count = STARS_PER_LAYER
@@ -485,10 +517,12 @@ func _make_moon_texture() -> ImageTexture:
 			for crater: Vector2 in [Vector2(9.0, 10.0), Vector2(20.0, 15.0), Vector2(12.0, 22.0)]:
 				if Vector2(x, y).distance_to(crater) < 2.2:
 					c = Color(0.86, 0.78, 0.55)
-			# 卡通眯眼（两道短横）与微笑（下缘一排点）。
+			# 卡通眯眼（两道短横）、腮红与微笑（下缘两行点，保留像素断点）。
 			if (x in range(10, 13) and y == 14) or (x in range(18, 21) and y == 14):
 				c = Color(0.45, 0.38, 0.22)
-			elif y == 20 and x in range(12, 20) and (x + y) % 2 == 0:
+			elif ((x in range(10, 12) or x in range(20, 22)) and y in range(18, 20)):
+				c = Color(0.95, 0.72, 0.62)
+			elif (y == 19 or y == 20) and x in range(12, 20) and (x + y) % 3 != 0:
 				c = Color(0.45, 0.38, 0.22)
 			img.set_pixel(x, y, c)
 	return ImageTexture.create_from_image(img)
@@ -500,7 +534,7 @@ func _make_star_texture() -> ImageTexture:
 	for y in range(8):
 		for x in range(8):
 			var d := absi(x - 3) + absi(y - 3)
-			if d == 0:
+			if x in [3, 4] and y in [3, 4]:
 				img.set_pixel(x, y, Color(1, 1, 1, 1))
 			elif d <= 2:
 				img.set_pixel(x, y, Color(1, 1, 1, 0.75 - 0.2 * d))

@@ -78,6 +78,7 @@ func setup(world: World) -> void:
 	# 顶点色即反照率：粗网格没有 UV、没有纹理，逐顶点色是唯一的上色来源。
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_color = Color(1, 1, 1)
+	mat.roughness = 1.0  # 显式全漫反射，与 atlas 主网格口径一致，避免远景反光。
 	# 顶点色在构建期已转线性（图集瓦片色是 sRGB），故这里必须保持 false，
 	# 否则引擎再转一次 → 整体偏暗。
 	mat.vertex_color_is_srgb = false

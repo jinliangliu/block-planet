@@ -9,10 +9,10 @@ extends Control
 signal closed
 signal slot_selected(id: String)
 
-const PANEL_BG := Color(0.95, 0.92, 0.84)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
-const TITLE_COLOR := Color(0.36, 0.26, 0.13)
-const BODY_COLOR := Color(0.42, 0.32, 0.18)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
+const TITLE_COLOR := UiKit.TITLE_COLOR
+const BODY_COLOR := UiKit.BODY_COLOR
 const TAB_BG := Color(0.89, 0.85, 0.74)
 const GOOD_COLOR := Color(0.30, 0.55, 0.15)
 const BAD_COLOR := Color(0.70, 0.25, 0.18)
@@ -210,10 +210,4 @@ func _warm_button(text: String) -> Button:
 
 
 func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(16)
-	return style
+	return UiKit.make_panel_style()

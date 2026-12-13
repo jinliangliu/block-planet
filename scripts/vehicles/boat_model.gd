@@ -113,6 +113,6 @@ func _add_box(at: Vector3, size: Vector3, color: Color) -> void:
 	mi.position = at
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
-	mat.roughness = 0.75
+	mat.roughness = 0.85
 	mi.material_override = mat
 	_root.add_child(mi)

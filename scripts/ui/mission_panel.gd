@@ -21,10 +21,10 @@ signal mission_reward(emeralds: int, success: bool, result: Dictionary)
 ## POI 直飞请求（D-073 P3）：玩家在面板点「直飞」兴趣点时发出，HUD 转交 main。
 signal poi_flight_requested(poi_id: String)
 
-const PANEL_BG := Color(0.95, 0.92, 0.84)
-const PANEL_BORDER := Color(0.62, 0.47, 0.27)
-const TITLE_COLOR := Color(0.36, 0.26, 0.13)
-const BODY_COLOR := Color(0.42, 0.32, 0.18)
+const PANEL_BG := UiKit.PANEL_BG
+const PANEL_BORDER := UiKit.PANEL_BORDER
+const TITLE_COLOR := UiKit.TITLE_COLOR
+const BODY_COLOR := UiKit.BODY_COLOR
 const CARD_BG := Color(0.89, 0.85, 0.74)
 const GOOD_COLOR := Color(0.30, 0.55, 0.15)
 const BAD_COLOR := Color(0.70, 0.25, 0.18)
@@ -374,10 +374,4 @@ func _on_mission_result(success: bool, result: Dictionary) -> void:
 
 
 func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(16)
-	return style
+	return UiKit.make_panel_style()

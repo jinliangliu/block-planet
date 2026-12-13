@@ -13,10 +13,10 @@ extends Control
 
 signal closed
 
-const PANEL_BG: Color = Color(0.95, 0.92, 0.84)
-const PANEL_BORDER: Color = Color(0.62, 0.47, 0.27)
-const TITLE_COLOR: Color = Color(0.36, 0.26, 0.13)
-const BODY_COLOR: Color = Color(0.42, 0.32, 0.18)
+const PANEL_BG: Color = UiKit.PANEL_BG
+const PANEL_BORDER: Color = UiKit.PANEL_BORDER
+const TITLE_COLOR: Color = UiKit.TITLE_COLOR
+const BODY_COLOR: Color = UiKit.BODY_COLOR
 const OK_COLOR: Color = Color(0.30, 0.55, 0.15)
 const CARD_BG: Color = Color(1.0, 1.0, 1.0, 0.55)
 
@@ -89,12 +89,7 @@ func _build() -> void:
 	add_child(center)
 
 	var panel: PanelContainer = PanelContainer.new()
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(16)
+	var style: StyleBoxFlat = UiKit.make_panel_style()
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
 

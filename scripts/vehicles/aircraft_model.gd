@@ -146,8 +146,8 @@ func _add_box(
 	mesh.mesh = box
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
-	mat.roughness = 0.55
-	mat.metallic = 0.15
+	mat.roughness = 0.85
+	mat.metallic = 0.0
 	if color.a < 1.0:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mesh.material_override = mat

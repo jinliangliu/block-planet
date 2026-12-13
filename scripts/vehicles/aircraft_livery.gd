@@ -9,7 +9,7 @@ extends RefCounted
 ## 涂装表（顺序即索引；0 为默认，不得随意重排——已存档里存的是索引）。
 const LIVERIES := [
 	{"name": "经典红白", "body": Color(0.93, 0.94, 0.96), "accent": Color(0.84, 0.26, 0.22)},
-	{"name": "深海蓝", "body": Color(0.20, 0.34, 0.52), "accent": Color(0.90, 0.92, 0.95)},
+	{"name": "深海蓝", "body": Color(0.26, 0.44, 0.66), "accent": Color(0.90, 0.92, 0.95)},
 	{"name": "丛林绿", "body": Color(0.30, 0.42, 0.26), "accent": Color(0.85, 0.80, 0.35)},
 	{"name": "落日橙", "body": Color(0.95, 0.62, 0.24), "accent": Color(0.25, 0.22, 0.24)},
 ]
