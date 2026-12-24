@@ -48,7 +48,9 @@ func _build_viewport() -> void:
 	_viewport.size = THUMB_SIZE
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# 初始停渲染：队列有活时由 _sync_viewport_mode() 唤醒，拍完即停。
+	# UPDATE_ALWAYS 的离屏视口即使图鉴关闭也逐帧渲染（自带 World3D + 两盏灯）。
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_viewport.disable_3d = false
 	add_child(_viewport)
 
@@ -84,6 +86,18 @@ func request(entry_id: String) -> void:
 	if _queue.has(entry_id):
 		return
 	_queue.append(entry_id)
+	_sync_viewport_mode()
+
+
+## 视口渲染开关：只有「正在拍」或「还有排队」时才开 UPDATE_ALWAYS。
+## 拍一张要等两帧 + frame_post_draw 再 get_image()，所以 _busy 期间必须保持开着。
+func _sync_viewport_mode() -> void:
+	if _viewport == null:
+		return
+	if _busy or not _queue.is_empty():
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	else:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 ## 让某些条目优先排到前面：处理「当前筛选命中的卡片」比全量更贴近用户正在看的。
@@ -133,6 +147,7 @@ func _render_step(entry_id: String) -> void:
 	var entry := BestiaryData.get_entry(entry_id)
 	if entry.is_empty():
 		_busy = false
+		_sync_viewport_mode()
 		return
 	var model := BestiaryModel.build(entry)
 	_stage.add_child(model)
@@ -155,3 +170,4 @@ func _render_step(entry_id: String) -> void:
 	if is_instance_valid(model):
 		model.queue_free()
 	_busy = false
+	_sync_viewport_mode()

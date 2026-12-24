@@ -95,11 +95,27 @@ static func spawn_hit(parent: Node, point: Vector3, normal: Vector3, block_id: i
 	_recycle_later(parent, particles, HIT_LIFETIME)
 
 
-## 树叶落下：一小撮叶屑受重力下落、飘散消逝（树干砍光后整冠落叶时逐片调用）。
+## 树叶落下：一小撮叶屑受重力下落、飘散消逝（单点调用；整冠落叶走 leaf_burst）。
 static func leaf_fall(parent: Node, center: Vector3) -> void:
-	if parent == null or not parent.is_inside_tree():
+	var one: Array[Vector3] = [center]
+	leaf_burst(parent, one)
+
+
+## 整冠落叶：把一串叶格中心合并成**一个**粒子系统一次喷完（父子坐标系同
+## leaf_fall：发射点就是叶格中心，节点 position 恒为 0）。
+## 旧实现逐叶调 leaf_fall——一棵树约 600 片叶子就是单帧 new 600 个 CPUParticles3D、
+## 600 次 add_child、600 个 SceneTreeTimer（各带一个 lambda 闭包）：单帧尖峰全在
+## 这里（移动端还要再放大数倍），且此后 1.3 s 里多出数百个 MeshInstance3D
+## （纯 CPU 粒子）。改成「点集发射」后只有 1 个节点、1 次绘制、1 个定时器，
+## 粒子总数不变（每叶仍 LEAF_COUNT 粒）。
+static func leaf_burst(parent: Node, centers: Array[Vector3]) -> void:
+	if parent == null or not parent.is_inside_tree() or centers.is_empty():
 		return
-	var particles := _make_particles(center, color_for_block(BlockTypes.Block.LEAVES), LEAF_COUNT, LEAF_LIFETIME)
+	var particles := _make_particles(
+		Vector3.ZERO, color_for_block(BlockTypes.Block.LEAVES),
+		LEAF_COUNT * centers.size(), LEAF_LIFETIME)
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	particles.emission_points = PackedVector3Array(centers)
 	particles.direction = Vector3.DOWN
 	particles.spread = 40.0
 	particles.initial_velocity_min = 1.0

@@ -190,6 +190,13 @@ const COUNTER_MOBS := {
 	MobType.CRAB: true,
 }
 
+## 单色平面材质缓存（按 color 的 rgba32 共享）。旧实现 _flat() 每次都 new 一个
+## StandardMaterial3D：一只生物十来个部件就是十来个独立材质实例（各占一份 GPU
+## 资源，同类生物之间也不能合批）。现在同色只建一次。
+## **注意**：共享实例不可就地改属性——将来若要做受击闪白之类的单只变色，
+## 必须 copy-on-write（复制一份再改）或改用各自独立的 material_override。
+static var _flat_cache: Dictionary = {}
+
 var type: MobType = MobType.ZOMBIE
 var player: Player
 var day_night: DayNightCycle
@@ -1518,9 +1525,15 @@ func _add_eye_at(pos: Vector3, radius: float, color := Color(0.05, 0.05, 0.06)) 
 	_visual_root.add_child(eye)
 
 
+## 单色平面材质：按颜色共享（见 _flat_cache）。同一只生物的多个部件同色时
+## 天然复用；照着别的生物再生成同类时也直接复用，不再分配新的 GPU 资源。
 func _flat(color: Color) -> StandardMaterial3D:
+	var key := color.to_rgba32()
+	if _flat_cache.has(key):
+		return _flat_cache[key] as StandardMaterial3D
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
+	_flat_cache[key] = mat
 	return mat
 
 

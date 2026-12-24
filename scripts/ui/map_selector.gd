@@ -147,6 +147,11 @@ func _process(delta: float) -> void:
 
 func open() -> void:
 	visible = true
+	# 隐藏期视口是 UPDATE_DISABLED（见 _build_globe_page）：打开才恢复逐帧渲染。
+	if _viewport != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if _globe != null:
+		_globe.set_process(true)
 	_dragging = false
 	_drag_distance = 0.0
 	_refresh_mode_row()
@@ -156,6 +161,12 @@ func open() -> void:
 
 
 func close() -> void:
+	# 关面板即停掉地球视口与标记动画：UPDATE_ALWAYS 的隐藏 SubViewport 仍会
+	# 逐帧离屏渲染（自己的 World3D + 200 多个网格），不该在后台白烧 GPU。
+	if _viewport != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if _globe != null:
+		_globe.set_process(false)
 	visible = false
 	closed.emit()
 
@@ -415,7 +426,8 @@ func _build_globe_page() -> void:
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
 	_viewport.size = Vector2i(int(VIEW_SIZE), int(VIEW_SIZE))
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# 面板初始隐藏 → 视口先停渲染，等 open() 再启：UPDATE_ALWAYS 在隐藏态也会逐帧渲染。
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	stage.add_child(_viewport)
 
 	_camera = Camera3D.new()
@@ -425,6 +437,8 @@ func _build_globe_page() -> void:
 
 	_globe = MapGlobe.new()
 	_viewport.add_child(_globe)
+	# 地球标记动画（约 150 个节点 + 材质 alpha 每帧改写）跟着面板开关启停。
+	_globe.set_process(false)
 
 	_hover_label = Label.new()
 	_hover_label.text = "移动鼠标到地球上，点击区域查看介绍"

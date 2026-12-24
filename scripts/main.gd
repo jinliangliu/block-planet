@@ -5,6 +5,12 @@ extends Node3D
 ## 带给新场景实例，区块、村庄、生物、HUD 全部随场景重建，无需手工清理世界
 ## 状态，也就不会残留旧区域的方块改动与储物箱内容。
 
+## 3D 分辨率线性缩放（仅 Android 生效）：目标中低端 Android 30 FPS。
+## 0.75 → 3D 像素量为 56.25%（填充率是这类机型最容易吃满的一项）；
+## stretch=canvas_items 下 2D/UI 仍按物理分辨率绘制，文字清晰度不受影响。
+## 桌面/headless 保持 1.0，窗口截图与探针数值不变。
+const ANDROID_3D_SCALE := 0.75
+
 @onready var _player: Player = $Player
 @onready var _hud: HUD = $UI
 @onready var _light: DirectionalLight3D = $DirectionalLight3D
@@ -60,6 +66,9 @@ var _inv_loaded_path := ""
 
 
 func _ready() -> void:
+	# Android 降 3D 分辨率（见 ANDROID_3D_SCALE）；必须在建世界/首帧前设，避免首帧闪一下。
+	if OS.has_feature("android"):
+		get_viewport().scaling_3d_scale = ANDROID_3D_SCALE
 	InputActions.register()
 	# D-086：主场景成员不随切槽重建，_unlocks 必须换槽重载并重新注入工坊台，
 	# 否则从 A 槽切到 B 槽后仍带着 A 槽买过的零件（还会被 save() 写进 B 槽）。

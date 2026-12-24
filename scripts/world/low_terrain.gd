@@ -29,6 +29,11 @@ class_name LowTerrain
 const INVALID_CENTER := Vector2i(0x40000000, 0x40000000)
 ## 非法跳过区间（真实区间的 i0 恒在 0..quads-1）：用作「该组还没建过」的哨兵。
 const INVALID_SPAN := Vector4i(0x40000000, 0, 0, 0)
+## 单次调用（= 单帧）的增量重建时间预算（微秒）。跨组瞬间要重建的 16~24 组
+## 摊到多帧：每帧至少建成 1 组保证推进，之后一旦超预算就停、下一帧续做。
+## 4 ms 的依据：单组实测 4.23 ms（采样命中缓存后 ~0.4 ms），目标帧预算 33 ms
+## （移动端 30 FPS）里给低模留的余量；取更小会退化成「每帧必须建 1 组」的长尾。
+const INCREMENT_BUDGET_US := 4000
 
 ## 地表高度/颜色的真相来源（纯噪声，不依赖区块是否加载）。
 var _world: World
@@ -50,9 +55,16 @@ var _samples: Dictionary[Vector2i, Array] = {}
 ## （正常路径切区域会重载主场景、连带重建本节点，这里是兜底）。
 var _cached_region := -1
 var _cached_seed := -(1 << 30)
-## 上次生效的窗口签名：中心区块 + 高模跳过半径。相同则整次调用直接返回 0。
+## 上次生效的窗口签名：中心区块 + 高模跳过半径。相同则不再重新记账，
+## 但仍要把待重建队列按预算排空（`_drain_pending`）。
+## 注意：分帧之后不能用「签名没变」当作「窗口已就绪」的判据——队列空才是。
 var _last_center := INVALID_CENTER
 var _last_skip := -1
+## 待重建组的队列与去重集（分帧重建，见 `_drain_pending`）。
+## 中心跨一组原本在同一帧同步重建 16~24 组（实测 16 组 67.7 ms，整帧冻结），
+## 现在只入队、按时间预算逐帧排空：每帧至少建成 1 组保证推进，超预算即停。
+var _pending: Array[Vector2i] = []
+var _pending_set: Dictionary[Vector2i, bool] = {}
 ## 组尺寸（setup 时从 World 常量推导）。
 ## 不用 const 推导：world.gd 引用 LowTerrain（var _low_terrain: LowTerrain），
 ## LowTerrain 再在 const 初始化期引用 World 的常量会构成解析期循环依赖，
@@ -68,6 +80,15 @@ func setup(world: World) -> void:
 	if _world != null and _world != world:
 		_clear_all()
 	_world = world
+	# 待办队列随 setup 复位（含重复 setup）：只清队列而不清 _ranges 的话，
+	# 「已入队但还没建」的组会因为签名一致而永不再入队、永远没有网格；
+	# 所以 _ranges 与窗口签名一并复位，下一次 update_window 会把窗口组重新入队
+	# （已有网格照旧显示，排到才替换，不闪）。_samples 仍有效，不复位。
+	_pending.clear()
+	_pending_set.clear()
+	_ranges.clear()
+	_last_center = INVALID_CENTER
+	_last_skip = -1
 	position = Vector3.ZERO
 	_blocks = World.LOW_GROUP_CHUNKS * World.CHUNK_SIZE.x
 	_grid = int(float(_blocks) / float(World.LOW_SAMPLE)) + 1
@@ -93,6 +114,9 @@ func setup(world: World) -> void:
 ## 按需增删/重建组，返回本次**实际重建（生成了网格）的组数**。
 ## center_chunk：玩家所在**世界**区块；skip_radius：该半径方形内的方块由高模
 ## Chunk 负责（调用方传 World.LOAD_RADIUS，飞行时传更保守的偏置窗口尺寸）。
+## 分帧：本次只做「入窗/出窗记账 + 把要重建的组入队」，真正的重建按时间预算
+## 在 `_drain_pending` 里逐帧排空——签名不变时也照样排空（不能直接 return 0，
+## 否则队列永远不动）。
 func update_window(center_chunk: Vector2i, skip_radius: int) -> int:
 	if _world == null or _grid <= 1:
 		return 0
@@ -106,13 +130,14 @@ func update_window(center_chunk: Vector2i, skip_radius: int) -> int:
 		_cached_seed = seed_now
 		_clear_all()
 	if center_chunk == _last_center and skip_radius == _last_skip:
-		return 0
+		return _drain_pending()
 
 	var rebuild_all := skip_radius != _last_skip
 	var high := _high_rect(center_chunk, skip_radius)
 	var window := _window_rect(center_chunk)
 
 	# 1) 出窗的组连同签名与采样缓存一起释放（先收集再删，避免边遍历边改字典）。
+	#    出窗的释放是同步的（不占预算）：留着就会在 256 m 之外多出看不见的网格。
 	var stale: Array[Vector2i] = []
 	for key: Vector2i in _ranges.keys():
 		if not window.has_point(key):
@@ -123,14 +148,17 @@ func update_window(center_chunk: Vector2i, skip_radius: int) -> int:
 	for key: Vector2i in stale:
 		_ranges.erase(key)
 		_samples.erase(key)
+		# 队列里的过期项靠 _pending_set 失配被跳过（见 _drain_pending）。
+		_pending_set.erase(key)
 		_drop_mesh(key)
 
-	# 2) 补齐窗口内的组。只在三种情况重建：
+	# 2) 补齐窗口内的组。只在三种情况入队：
 	#    · 组还没处理过（新进入窗口）；
 	#    · skip_radius 变了（全量重建，只在登机/下机时发生）；
 	#    · 该组的**跳过区间**变了（高模方形随中心平移，边缘组的缺口位置会变）。
 	#    只比「跳过 quad 数」是不够的：区间可能整体平移而数量不变。
-	var rebuilt := 0
+	#    入队时**不**摘旧网格：skip 区间只差少量 quad，旧网格多留几帧替换不会
+	#    出现空洞，摘早了反而会闪一下（重叠面 z-fighting 或缺口）。
 	for gz in range(window.position.y, window.end.y):
 		for gx in range(window.position.x, window.end.x):
 			var key := Vector2i(gx, gz)
@@ -139,24 +167,55 @@ func update_window(center_chunk: Vector2i, skip_radius: int) -> int:
 			if not rebuild_all and prev == span:
 				continue
 			_ranges[key] = span
-			_drop_mesh(key)
-			var node := _build_group(key, span)
-			if node != null:
-				_groups[key] = node
-				rebuilt += 1
+			if _pending_set.has(key):
+				continue  # 已在队列里：span 已刷新，排到它时按 _ranges 的最新值建
+			_pending_set[key] = true
+			_pending.append(key)
 
 	_last_center = center_chunk
 	_last_skip = skip_radius
+	return _drain_pending()
+
+
+## 排空待重建队列（每帧由 update_window 调用），返回本次实际建成组数。
+## 预算规则：**至少建成 1 组**保证推进，之后每建成一组检查一次耗时，超
+## INCREMENT_BUDGET_US 就停、剩余留到下一帧（移动端 30 FPS 的帧预算里只吃
+## 4 ms，不会把整帧吃掉）。整组被高模覆盖的组 `_build_group` 返回 null、不入账，
+## 也不触发预算判定（它连采样都不做，成本可忽略）。
+func _drain_pending() -> int:
+	if _pending.is_empty():
+		return 0
+	var t0 := Time.get_ticks_usec()
+	var rebuilt := 0
+	while not _pending.is_empty():
+		var key: Vector2i = _pending.pop_front()
+		if not _pending_set.has(key):
+			continue  # 出窗/作废的过期项（stale 清理已把它摘出 _pending_set）
+		_pending_set.erase(key)
+		if not _ranges.has(key):
+			continue
+		var span: Vector4i = _ranges[key]
+		if _groups.has(key):
+			# 旧网格留到替换前一刻才摘（先摘再建会让该组空一帧）。
+			_drop_mesh(key)
+		var node := _build_group(key, span)
+		if node != null:
+			_groups[key] = node
+			rebuilt += 1
+		if rebuilt > 0 and Time.get_ticks_usec() - t0 >= INCREMENT_BUDGET_US:
+			break
 	return rebuilt
 
 
 ## 当前持有网格的组数（整组被高模覆盖的组不计）。
+## 注意：分帧重建期间会**短暂低于**终态（队列还没排空），量终态须等队列空。
 func group_count() -> int:
 	return _groups.size()
 
 
 ## 当前所有组的顶点数合计（探针用口径：每组建 17×17 个顶点，被跳过 quad
 ## 独占的顶点不进索引、GPU 不处理，故不需要压缩）。
+## 同 group_count：分帧期间只统计已建成的组。
 func total_vertices() -> int:
 	var total := 0
 	for node: MeshInstance3D in _groups.values():
@@ -366,5 +425,8 @@ func _clear_all() -> void:
 	_groups.clear()
 	_ranges.clear()
 	_samples.clear()
+	# 待办队列一并作废：切区域/换世界后旧窗口的组坐标已无意义。
+	_pending.clear()
+	_pending_set.clear()
 	_last_center = INVALID_CENTER
 	_last_skip = -1

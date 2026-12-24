@@ -5103,3 +5103,33 @@ A1（屏高 25.18%）、B1~B4（3D 面板四角投影目标点）、A0~A6（抖�
 - **`bestiary_shot` 存档隔离欠账**：该探针 `:93` 答问答题写 `progress.json`，从未进 full 档故从未暴露。若将来纳入 full 档，须先给该探针补 Progress 快照/还原（照 `life_probe` D-010 范式）或移除答题段，否则稳定制造 DIFF。本批次不补（非 D-099 引入、不在验证链内）。
 - **P1/P2 未落地**：时段软偏好（手选早/午/晚 × ±30% 软权重）、水域生态标签、天气氛围文案、放生正反馈徽章均本轮不做——P1 涉机制层、P2 无真实天气系统基础，留待用户后续单独立项。
 - **真机目检**：图鉴钓获角标/稀有度★/抛投候选名单在 16:9 与 20:9 的窄屏可读性、字号 ≥14、热区 ≥44px 仍需真机确认；窗口截图探针 `fishing_collection_shot` 已产出证据图，图鉴 UI 视觉因 `bestiary_shot` 未纳入本轮验证链，待其存档隔离修复后再补拍目检。
+
+## D-100（2026-12-24）中低端 Android 30 FPS 优化落地：离屏视口停渲 / 图鉴缩略图延迟 / 低模分帧 / 整冠落叶合批 / 3D 缩放（11 文件）
+
+### 1. 背景与裁决
+用户指定目标机型 OPPO（原文「Find 7x」，按 Android 中低端档保守处理）、目标 30 FPS、其余按 Godot 3D 最佳实践，要求直接优化。WF2 会诊（2026-12-24）结论：工程零真机数据、D-038 报告（2026-10-17，Iris Xe）早于 D-055/063/064/093 不可作本轮基线；本轮只取「不改变存档/几何/玩法语义」的低风险项。未采用：区块生成线程化（L，需改流式主链并过几何基线）、阴影（保持关）、mob 网格合批（life_probe 断言每只生物多网格）、低模环半径收缩（需产品确认视距）、hud.gd 120² 物品悬停视口（该文件有他人未提交改动，本轮未碰）。
+
+### 2. 改动清单（11 文件；未改存档格式/几何输出/气动/数值）
+- **离屏 SubViewport「隐藏即停」**（窗口实测：隐藏的 `UPDATE_ALWAYS` 视口仍逐帧渲染——强制开启 MapSelector 隐藏视口 +156 draw calls/帧）：
+  - `scripts/ui/map_selector.gd`：地球视口初始 `UPDATE_DISABLED`，`open()/close()` 切 ALWAYS/DISABLED；`MapGlobe.set_process(false/true)`（隐藏期标记动画不跑）。
+  - `scripts/ui/bestiary_ui.gd`：两个预览视口（170²/168²）初始 DISABLED，`open()/close()` 经 `_set_stage_updates()` 切换；缩略图请求从 `_build_cards()`（启动）移到 `open()` 与可见态 `_refresh_grid()`，只给当前可见卡片排队。
+  - `scripts/ui/bestiary_thumbs.gd`：128² 共享视口初始 DISABLED，`_sync_viewport_mode()` 仅在 `_busy or not _queue.is_empty()` 时 ALWAYS，拍完即停。
+  - `scripts/ui/build_screen.gd`：1152×648 预览视口初始 DISABLED，`open()/close()` 切换。
+- `scripts/world/low_terrain.gd`：低模增量重建改队列+预算（`INCREMENT_BUDGET_US = 4000`，每次调用至少建成 1 组）；签名未变时仍 `_drain_pending()`；旧网格保留到替换前；`setup()/_clear_all()` 清队列（`setup()` 同步复位 `_ranges`/窗口签名，避免「入队未建」被永久搁置）。
+- `scripts/world/break_fx.gd` + `scripts/world/world.gd`：`decay_tree_leaves()` 整冠叶格收点集、一次 `BreakFx.leaf_burst()`（单 CPUParticles3D，`EMISSION_SHAPE_POINTS` + `emission_points`，`amount = 叶数×4`，1 个定时器）；`leaf_fall()` 保留为单点包装。
+- `scripts/flight/flight_markers.gd`：POI 走廊环 `TorusMesh` 设 `rings = 16, ring_segments = 8`（48 环 ≈19.7 万→≈1.2 万三角），48 环共用一份材质（DC 仍 48，未合批）。
+- `scripts/systems/day_night.gd`：`_process` 内 `_apply_lighting()` 节流 `LIGHTING_INTERVAL = 0.1` s；直接调用方（`setup_environment`/`set_sky_tint`/`set_weather`/`sleep_to_morning`）仍即时。
+- `scripts/main.gd`：`ANDROID_3D_SCALE = 0.75`，仅 `OS.has_feature("android")` 时设 `get_viewport().scaling_3d_scale = 0.75`（桌面/headless 保持 1.0，不影响窗口截图探针）。
+- `scripts/mobs/mob.gd`：`_flat()` 按 `color.to_rgba32()` 缓存共享 `StandardMaterial3D`（不改节点结构；共享实例不可就地改，将来单只变色须 copy-on-write）。
+
+### 3. 验证（2026-12-24 引擎实测）
+- **相关无头探针（串行、user:// 隔离）**：`smoke_test` 10P、`low_ring_probe` 16P（D2 由 16 组/67.7 ms 变为单次 1 组，排空共 16 组）、`life_probe` 463P、`poi_route_probe` 24P、`landmark_probe` 44P、`globe_marker_probe` 19P、`build_screen_probe` 26P、`weather_probe` 22P、`flight_stream_probe` 13P、`flight_probe` 150P —— 全部 0 FAIL / 0 SCRIPT ERROR。
+- **临时窗口探针**（`tmp/perf_apply_probe`，桌面 Vulkan、关 vsync、1280×720）：37/37 PASS、`RESTORED_OK`。关键实测：启动态各离屏视口 DISABLED、缩略图 `pending=0`；A0 静置 DC=145；隐藏态强制开启 MapSelector 地球视口 DC=301（**+156**，证明旧实现隐藏仍渲染）；打开地图 DC=389、关闭回到 145；打开图鉴后 `pending=182`、547 帧排空、`cache=184`、排空后视口回到 DISABLED；`low_terrain` 移 64 m 单次调用 **10.00 ms / built=1 / pending=17**，再 10 次调用排空 16 组、终态 `group_count=77`；`leaf_burst` 1 节点 / `amount=64` / `emission_points=16` / `EMISSION_SHAPE_POINTS`；`Mob._flat` 同色共享 true；BuildScreen 开/关模式切换 PASS。
+- **`sky_weather_shot`（窗口 Vulkan）**：12 PASS / 0 FAIL。`noon_clear lum_clear=0.7487`（贴界监控项未变）、`noon_cloudy 0.6273`、`noon_rain 0.4456`、`night_clear 0.1175`（<0.25）。
+- **已知噪声（登记，不判功能失败）**：`mob_probe` 断言 27 PASS / 0 FAIL / 0 SCRIPT ERROR / `MOB_TEST_OK`，但本机退出期偶发 rc=139：`_flat` 缓存版 2/2 rc=139；`mob.gd` 临时回退 HEAD 版后 3 次为 139/139/0，另一对照 0；`Mob.new()→_flat()×2→free→quit` 3/3 rc=0。属 D-099 已登记的「本机无头退出期偶发 139」同类现象，与 `_flat` 缓存无单一因果；最终提交态保留 `_flat` 缓存，mob_probe 断言层已实测全过。
+- 证据日志（均在 gitignore 的 `tmp/`）：`tmp/verify_perf_apply.log`、`tmp/verify_reg_*.log`、`tmp/ctl_*`；跑后 user:// 与原快照 `diff -r` = 0、无残留进程。
+
+### 4. 未做 / 待真机
+- `hud.gd:2650` 的 120² 物品悬停视口仍 `UPDATE_ALWAYS`（`hud.gd` 有他人未提交改动，本轮禁碰）。
+- 区块生成线程化/边界块晚重建（L）、低模环 LOD 收缩（视距 256→192 m 需产品确认）、走廊环合批（48→1 DC）、mob/载具网格合并、图集 mipmap、导出包排除（addons/demo/data-ASTER）留后续批次。
+- 目标真机（OPPO Android，30 FPS）验收待执行：`docs/device-visual-checklist.md` B 组 + 观察项「3D 边缘略软（0.75 缩放）、UI 文字仍锐利」；本轮收益幅度均为桌面窗口实测或静态推断，无真机 FPS 数据。

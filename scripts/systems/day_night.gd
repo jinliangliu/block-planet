@@ -122,6 +122,12 @@ const SKY_FX_DISTANCE := 115.0
 const STAR_LAYER_COUNT := 3
 const STARS_PER_LAYER := 60
 
+# 昼夜/天气属性写回节流间隔（秒）：_apply_lighting 只写 DirectionalLight3D /
+# Environment / ProceduralSkyMaterial 属性（10 余次赋值），一整天 900 s 里肉眼
+# 分辨不出 0.1 s 的推迟，却能把每帧一次降到 10 Hz。直接调用方（setup_environment /
+# set_sky_tint / set_weather / sleep_to_morning）仍即时生效。
+const LIGHTING_INTERVAL := 0.1
+
 signal time_changed(day_percent: float, is_day: bool)
 ## 跨过一整个昼夜循环时发射（第 2 天为 2）。生物生长以「游戏天数」为节拍。
 signal day_changed(day: int)
@@ -130,6 +136,8 @@ var _light: DirectionalLight3D
 var _env: Environment
 var _sky_mat: ProceduralSkyMaterial = null
 var _time := 0.0
+## 距上次 _apply_lighting 的累计帧时间（见 LIGHTING_INTERVAL 节流）。
+var _lighting_acc := 0.0
 var _last_emitted_second := -1
 ## 累计经过的真实秒数，用于换算游戏天数（1 天 = FULL_CYCLE）。
 var _elapsed := 0.0
@@ -273,7 +281,11 @@ func _process(delta: float) -> void:
 	_time = fmod(_time + delta, FULL_CYCLE)
 	_elapsed += delta
 	_track_day()
-	_apply_lighting()
+	# 属性写回按 LIGHTING_INTERVAL 节流（10 Hz）；昼夜推进与 time_changed 仍逐帧。
+	_lighting_acc += delta
+	if _lighting_acc >= LIGHTING_INTERVAL:
+		_lighting_acc = 0.0
+		_apply_lighting()
 	_update_sky_fx(delta)
 	_update_rain()
 	var second := int(_time)

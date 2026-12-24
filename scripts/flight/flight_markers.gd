@@ -27,6 +27,8 @@ var _target_mat: StandardMaterial3D = null
 var _target_label: Label3D = null
 var _runway_group: Node3D = null
 var _corridor_group: Node3D = null
+## 走廊环共用的透明青材质：48 环参数完全一致，共用一份，避免 48 份同参数材质。
+var _corridor_mat: StandardMaterial3D = null
 
 
 func setup(craft: Node3D, world_root: Node3D) -> void:
@@ -163,16 +165,22 @@ func _make_ring(pos: Vector3, dir: Vector3, radius: float) -> void:
 	var tm := TorusMesh.new()
 	tm.inner_radius = radius - 0.6
 	tm.outer_radius = radius
+	# 细分从默认 64×32（约 4096 三角/环）降到 16×8（约 256 三角/环）：
+	# 48 环从 ~19.7 万降到 ~1.2 万三角；引导环纯装饰，远处看不出段数差别。
+	tm.rings = 16
+	tm.ring_segments = 8
 	ring.mesh = tm
 	ring.rotation.y = atan2(dir.x, dir.z)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = CORRIDOR_COLOR
-	mat.emission_enabled = true
-	mat.emission = CORRIDOR_COLOR
-	mat.emission_energy_multiplier = 0.6
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color.a = 0.5
-	ring.material_override = mat
+	if _corridor_mat == null:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = CORRIDOR_COLOR
+		mat.emission_enabled = true
+		mat.emission = CORRIDOR_COLOR
+		mat.emission_energy_multiplier = 0.6
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color.a = 0.5
+		_corridor_mat = mat
+	ring.material_override = _corridor_mat
 	_corridor_group.add_child(ring)
 	ring.global_position = pos
 

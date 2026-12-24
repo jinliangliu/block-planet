@@ -117,6 +117,9 @@ func open() -> void:
 	_mirror = true
 	_build_ui()
 	visible = true
+	# 视口平时是 UPDATE_DISABLED（见 _build_ui / close）：打开才逐帧渲染。
+	if _viewport != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if not DisplayServer.is_touchscreen_available():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _player != null:
@@ -132,6 +135,10 @@ func close() -> void:
 	if not editor.save(BLUEPRINT_PATH):
 		_set_status("自动保存失败：无法写入存档文件。", true)
 	visible = false
+	# 关闭即停掉 3D 预览视口：UPDATE_ALWAYS 的隐藏 SubViewport 仍会逐帧
+	# 离屏渲染（1152×648 全屏尺寸），不能让它常驻烧 GPU。
+	if _viewport != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if not DisplayServer.is_touchscreen_available():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if _player != null:
@@ -151,7 +158,8 @@ func _build_ui() -> void:
 	add_child(container)
 	_viewport = SubViewport.new()
 	_viewport.size = Vector2(1152, 648)
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# 建好时界面还关着（open() 里才 visible=true），先停渲染，由 open() 唤醒。
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_viewport.transparent_bg = false
 	container.add_child(_viewport)
 

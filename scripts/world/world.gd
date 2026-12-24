@@ -780,7 +780,8 @@ func _has_columns(chunk: Chunk) -> bool:
 ## 判据：这一格所在竖列上下 16 格内都不再有木头（整根树干被砍光）。
 ## 清除范围：该格上方 15 层、每层水平 ±4 的树叶（树冠始终长在树干顶端，
 ## 同一 (x,z) 只生成一棵树；相邻树的树冠若在此范围内相接，一并清落也符合直觉）。
-## 树叶不进背包、不掉落——伴随每片叶子一撮向下飘散的叶屑，「落下消失」。
+## 树叶不进背包、不掉落——伴随每片叶子一撮向下飘散的叶屑，「落下消失」
+## （整冠合并成一次粒子爆发，见 BreakFx.leaf_burst）。
 ## 返回清除的树叶格数。
 func decay_tree_leaves(cell: Vector3i, force: bool = false) -> int:
 	# force：树干被砍断、上半截正倒下去时用——此时树冠属于「正在倒的那截」，
@@ -800,8 +801,14 @@ func decay_tree_leaves(cell: Vector3i, force: bool = false) -> int:
 	for coord: Vector2i in touched:
 		_rebuild_chunk(coord)
 
-	for p in removed:
-		BreakFx.leaf_fall(self, Vector3(p) + Vector3(0.5, 0.5, 0.5))
+	# 叶屑：整冠叶格收成点集，一次粒子爆发。旧实现对每个叶格各调一次
+	# BreakFx.leaf_fall——整冠约 600 片就是单帧 600 个 CPUParticles3D + 600 个定时器，
+	# 单帧尖峰全在这里；粒子总数不变，坐标仍是「格中心」的世界坐标。
+	var centers: Array[Vector3] = []
+	centers.resize(removed.size())
+	for i in removed.size():
+		centers[i] = Vector3(removed[i]) + Vector3(0.5, 0.5, 0.5)
+	BreakFx.leaf_burst(self, centers)
 	return removed.size()
 
 

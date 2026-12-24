@@ -107,10 +107,30 @@ func _ready() -> void:
 
 func open() -> void:
 	visible = true
+	# 隐藏期两个 3D 预览视口都停着（见 _make_preview_stage / _set_stage_updates），
+	# 打开才恢复逐帧渲染，并把缩略图请求限定在当前可见的卡片上。
+	_set_stage_updates(true)
+	_request_visible_thumbnails()
 	# D-099：现取刷新钓获角标。图鉴卡片是「建一次、按筛选切显隐」（见 :16-17），
 	# 不随筛选重建，故必须在这里按当前槽重读 catch_count 标量写回角标——与收集册
 	# open()→refresh() 同一范式。绝不缓存 record_of() 子字典（D-086 整体替换语义）。
 	_refresh_caught_marks()
+
+
+## 两个 3D 预览视口（居中预览卡 170²、悬停浮层 168²）的渲染开关。
+## 为什么要手切：SubViewport 设 UPDATE_ALWAYS 后即使面板隐藏也会逐帧离屏渲染
+## （各自 own_world_3d + 两盏 DirectionalLight3D），图鉴不常开，不能常驻烧 GPU。
+func _set_stage_updates(active: bool) -> void:
+	for stage: Node3D in [_preview_stage, _hover_stage]:
+		if stage == null or not stage.is_inside_tree():
+			continue
+		var vp := stage.get_viewport() as SubViewport
+		if vp == null:
+			continue
+		if active:
+			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		else:
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 ## D-099：按当前槽现取钓获状态刷新每张卡角标。只调 catch_count() 读 int 标量，
@@ -144,6 +164,7 @@ func close() -> void:
 	_close_preview()
 	_hide_hover()
 	visible = false
+	_set_stage_updates(false)
 	closed.emit()
 
 
@@ -397,7 +418,8 @@ func _make_preview_stage(size: Vector2i, parent: Control) -> Node3D:
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true
 	viewport.size = size
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# 初始停渲染：只在图鉴打开期间由 _set_stage_updates(true) 唤醒。
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	vpc.add_child(viewport)
 
 	var cam := Camera3D.new()
@@ -674,7 +696,18 @@ func _build_cards() -> void:
 		var cached: Texture2D = _thumbs.cached(entry_id)
 		if cached != null:
 			card.set_thumbnail(cached)
-		_thumbs.request(entry_id)
+		# 启动期面板是隐藏的：这里不再排队拍缩略图（175 张离屏渲染 + GPU 回读），
+		# 改由 open() / _refresh_grid() 只给当前可见的卡片请求（见下两个函数）。
+
+
+## 只给当前可见（通过筛选）的卡片排缩略图。隐藏的条目等筛到或打开时再拍。
+func _request_visible_thumbnails() -> void:
+	if _thumbs == null:
+		return
+	for entry_id: String in _cards:
+		var card: EntryCard = _cards[entry_id]
+		if card.visible:
+			_thumbs.request(entry_id)
 
 
 ## 微缩图拍好后贴到对应卡片上。
@@ -790,6 +823,10 @@ func _refresh_grid() -> void:
 		var card: EntryCard = _cards[entry_id]
 		card.visible = visible_ids.has(entry_id)
 	# 未拍到的先让位给当前正在看的这批，滚到哪里都先有图。
+	# 只给筛选后真正可见的条目排队（面板隐藏时不排：启动期不白拍 175 张）。
+	if visible and _thumbs != null:
+		for entry_id: String in visible_ids:
+			_thumbs.request(entry_id)
 	if _thumbs != null:
 		_thumbs.prioritize(visible_ids.keys())
 	if _summary_label != null:
