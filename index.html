@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="方块星球（Block Planet）是一款面向 6–12 岁儿童与家长的体素沙盒游戏：造房子、开飞机、钓鱼、赛车、环游 11 个区域。单机离线，基于 Godot 4.6.3 开发，开源可查。">
+  <meta name="theme-color" content="#3ba7f0">
+  <title>方块星球 BLOCK PLANET · 儿童向体素沙盒</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <!-- 内联 SVG 图标库：离线可用，不依赖 emoji 或外部字体 -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-cube" viewBox="0 0 32 32">
+      <path d="M16 3 29 10v12L16 29 3 22V10Z" fill="currentColor" opacity=".18"/>
+      <path d="M16 3 29 10 16 17 3 10Z" fill="currentColor" opacity=".45"/>
+      <path d="M16 17v12M3 10l13 7 13-7M3 10v12l13 7 13-7V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24">
+      <path d="M8 5.5v13l11-6.5Z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24">
+      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/>
+      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-bricks" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="8" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <rect x="13" y="4" width="8" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <rect x="3" y="13" width="8" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <rect x="13" y="13" width="8" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>
+    </symbol>
+    <symbol id="i-plane" viewBox="0 0 24 24">
+      <path d="M3 13.5 21 5l-6.2 14-2.7-5.1L3 13.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <path d="m12.1 13.9 4.1-4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24">
+      <path d="M5 21V4m0 1h12l-2.5 4L17 13H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M8 8h6l-1.4 2.5L14 13H8Z" fill="currentColor" opacity=".35"/>
+    </symbol>
+    <symbol id="i-fish" viewBox="0 0 24 24">
+      <path d="M3 12c3-4.5 7.2-6 11-4.5l4-3v15l-4-3C10.2 18 6 16.5 3 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="8.5" cy="11" r="1.1" fill="currentColor"/>
+      <path d="M17.5 9.5c1.5.6 2.5 1.5 3.5 2.5-1 1-2 1.9-3.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4.5" fill="currentColor" opacity=".3" stroke="currentColor" stroke-width="2"/>
+      <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-book" viewBox="0 0 24 24">
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M8 7h8M8 11h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M3 12h18M12 3c2.7 2.6 4 5.6 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.6-4-9s1.3-6.4 4-9Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3 20 6v6c0 5-3.4 8.2-8 9.5C7.4 20.2 4 17 4 12V6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <path d="m8.5 12 2.4 2.4 4.7-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-device" viewBox="0 0 24 24">
+      <rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M10.5 18.5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-control" viewBox="0 0 24 24">
+      <rect x="2.5" y="6.5" width="19" height="11" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M7 12h4M9 10v4M15.5 11h.01M18 13h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-github" viewBox="0 0 24 24">
+      <path d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.8c-2.7.6-3.3-1.3-3.3-1.3-.4-1.1-1-1.4-1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.7.4-1.1.7-1.4-2.2-.2-4.5-1.1-4.5-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.3 9.3 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.8-4.5 5 .4.3.7 1 .7 2v2.6c0 .3.2.6.7.5a9.5 9.5 0 0 0-3-18.5Z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M5 12h13m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="方块星球，回到页首">
+        <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-cube"/></svg></span>
+        <span class="brand-text">
+          <strong>方块星球</strong>
+          <small>BLOCK PLANET</small>
+        </span>
+      </a>
+      <nav class="nav" aria-label="页面导航">
+        <a href="#play">玩法视频</a>
+        <a href="#features">游戏特色</a>
+        <a href="#data">关键数字</a>
+        <a href="#about">平台与操作</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <video
+        id="video-hero"
+        class="hero-video"
+        data-autoplay
+        data-title="方块星球星球全景"
+        autoplay muted loop playsinline preload="metadata"
+        poster="assets/img/sky.jpg"
+        aria-label="方块星球昼夜天空与云层演示视频">
+        <source src="assets/video/sky.mp4" type="video/mp4">
+      </video>
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-deco" aria-hidden="true">
+        <span class="voxel voxel-a"></span>
+        <span class="voxel voxel-b"></span>
+        <span class="voxel voxel-c"></span>
+        <span class="cloud cloud-a"></span>
+        <span class="cloud cloud-b"></span>
+      </div>
+
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">儿童向体素沙盒 · 单机离线 · 6–12 岁与家长同行</p>
+          <h1 id="hero-title">方块星球</h1>
+          <p class="hero-en">BLOCK PLANET</p>
+          <p class="hero-lead">造房子、开飞机、钓鱼、赛车、环游 11 个区域——在一颗由方块搭成的地球上，把好奇心变成一次次出发。</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#play">查看玩法 <svg class="icon btn-icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a class="btn btn-secondary" href="https://github.com/jinliangliu/block-planet" target="_blank" rel="noopener noreferrer">
+              <svg class="icon btn-icon" aria-hidden="true"><use href="#i-github"/></svg> GitHub 源码
+            </a>
+          </div>
+          <p class="hero-note">支持 Android 手机 / 平板与桌面 · 键鼠与触屏均可操作 · 无广告、无内购、不联网</p>
+        </div>
+        <button class="media-toggle hero-toggle" type="button" data-toggle="video-hero"
+                aria-label="暂停「方块星球星球全景」演示视频" data-state="playing">
+          <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+          <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="section" id="play" aria-labelledby="play-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">玩法视频</p>
+          <h2 id="play-title">五种打开方块星球的方式</h2>
+          <p class="section-desc">每段短片都来自游戏实际画面。视频自动静音循环，进入视野才播放，离开即暂停；也可以随时按下播放 / 暂停按钮。</p>
+        </div>
+
+        <div class="play-grid">
+          <article class="play-card">
+            <div class="media">
+              <video id="video-explore" data-autoplay data-title="徒步探索与建造"
+                     autoplay muted loop playsinline preload="metadata"
+                     poster="assets/img/explore.jpg"
+                     aria-label="徒步探索与建造演示视频">
+                <source src="assets/video/explore.mp4" type="video/mp4">
+              </video>
+              <span class="media-tag" aria-hidden="true">探索 · 建造</span>
+              <button class="media-toggle" type="button" data-toggle="video-explore"
+                      aria-label="暂停「徒步探索与建造」演示视频" data-state="playing">
+                <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+                <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
+              </button>
+            </div>
+            <div class="play-body">
+              <h3>徒步探索与建造</h3>
+              <p>从第一块木头开始，采集、合成、盖房子，再打开 3D 地球去往下一个大洲。</p>
+              <ul class="fact-list">
+                <li>1 格 = 1 m，高模 64 m + 低模 256 m 双环视野</li>
+                <li>37 种方块、木石青铜铁工具分级与冶炼</li>
+                <li>8 环新手任务、8 节探索课堂，保护动物不可伤害</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="play-card">
+            <div class="media">
+              <video id="video-flight" data-autoplay data-title="飞行与座舱"
+                     autoplay muted loop playsinline preload="metadata"
+                     poster="assets/img/flight.jpg"
+                     aria-label="飞行与座舱演示视频">
+                <source src="assets/video/flight.mp4" type="video/mp4">
+              </video>
+              <span class="media-tag" aria-hidden="true">飞行 · 座舱</span>
+              <button class="media-toggle" type="button" data-toggle="video-flight"
+                      aria-label="暂停「飞行与座舱」演示视频" data-state="playing">
+                <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+                <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
+              </button>
+            </div>
+            <div class="play-body">
+              <h3>飞行与座舱</h3>
+              <p>在机场跑道上登机，看着座舱仪表起飞；零件还能在工坊台里自己拼。</p>
+              <ul class="fact-list">
+                <li>大陆机场跑道 26 m × 336 m，出生就在跑道南段</li>
+                <li>12 项飞行仪表 + 2D 像素座舱，7 种默认零件可拼装</li>
+                <li>按 N 或触屏「返航」一键自动飞回机场上空（不自动降落）</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="play-card">
+            <div class="media">
+              <video id="video-racing" data-autoplay data-title="竞速赛道"
+                     autoplay muted loop playsinline preload="metadata"
+                     poster="assets/img/racing.jpg"
+                     aria-label="竞速赛道演示视频">
+                <source src="assets/video/racing.mp4" type="video/mp4">
+              </video>
+              <span class="media-tag" aria-hidden="true">赛道 · 竞速</span>
+              <button class="media-toggle" type="button" data-toggle="video-racing"
+                      aria-label="暂停「竞速赛道」演示视频" data-state="playing">
+                <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+                <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
+              </button>
+            </div>
+            <div class="play-body">
+              <h3>竞速赛道</h3>
+              <p>选一条主题赛道、挑一辆小车，和机器人对手一起过弯冲线。</p>
+              <ul class="fact-list">
+                <li>9 条主题赛道，覆盖沙漠 / 森林 / 湿地 / 山地 / 城市 / 混合</li>
+                <li>4 台玩家赛车、0–5 台机器人与 4 档难度</li>
+                <li>6 种地形影响抓地与刹车，触屏自动油门</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="play-card">
+            <div class="media">
+              <video id="video-fishing" data-autoplay data-title="垂钓与航海"
+                     autoplay muted loop playsinline preload="metadata"
+                     poster="assets/img/fishing.jpg"
+                     aria-label="垂钓与航海演示视频">
+                <source src="assets/video/fishing.mp4" type="video/mp4">
+              </video>
+              <span class="media-tag" aria-hidden="true">垂钓 · 航海</span>
+              <button class="media-toggle" type="button" data-toggle="video-fishing"
+                      aria-label="暂停「垂钓与航海」演示视频" data-state="playing">
+                <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+                <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
+              </button>
+            </div>
+            <div class="play-body">
+              <h3>垂钓与航海</h3>
+              <p>在四大洋岸边抛竿，或驾船驶向远海，慢慢把鱼类收集册填满。</p>
+              <ul class="fact-list">
+                <li>20 种可钓鱼种，按四大洋分成 4 海域收集册</li>
+                <li>16 个钓点（4 岸钓 + 12 出海）、12 件钓具</li>
+                <li>收线小游戏与 100 / 500 / 1000 m 航海里程徽章</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="play-card play-card-wide">
+            <div class="media">
+              <video id="video-sky" data-autoplay data-title="昼夜天气与环游星球"
+                     autoplay muted loop playsinline preload="metadata"
+                     poster="assets/img/sky.jpg"
+                     aria-label="昼夜天气与环游星球演示视频">
+                <source src="assets/video/sky.mp4" type="video/mp4">
+              </video>
+              <span class="media-tag" aria-hidden="true">昼夜 · 天气</span>
+              <button class="media-toggle" type="button" data-toggle="video-sky"
+                      aria-label="暂停「昼夜天气与环游星球」演示视频" data-state="playing">
+                <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+                <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
+              </button>
+            </div>
+            <div class="play-body">
+              <h3>昼夜天气与环游星球</h3>
+              <p>程序化天空会随清晨、正午、入夜与阴晴雨雪变化；打开地球仪，七大洲四大洋都在等你。</p>
+              <ul class="fact-list">
+                <li>晴 / 阴 / 雨三档天气 + 昼夜循环（白天 10 分钟）</li>
+                <li>11 个可进入区域：七大洲与四大洋，各有地貌、天空与生物</li>
+                <li>33 张地理知识卡片、184 种生物图鉴条目与知识问答</li>
+              </ul>
+              <a class="text-link" href="#features">看看还有哪些细节 <svg class="icon btn-icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">游戏特色</p>
+          <h2 id="features-title">玩得开心，也悄悄学到知识</h2>
+          <p class="section-desc">没有倒计时、没有失败结算，也没有需要精确时序的操作；每一次尝试都能得到温和的反馈。</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon tone-green" aria-hidden="true"><svg class="icon"><use href="#i-bricks"/></svg></span>
+            <h3>建造与合成</h3>
+            <p>采集原木、石头与矿石，在合成台照着路径图做工具与食物；矿石等级不足会给明确提示，不会白挖一场。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon tone-blue" aria-hidden="true"><svg class="icon"><use href="#i-plane"/></svg></span>
+            <h3>飞行与座舱</h3>
+            <p>简化但可读的气动模型，座舱第一人称与追尾视角自由切换；飞行指引十字与一键返航帮孩子少走弯路。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon tone-orange" aria-hidden="true"><svg class="icon"><use href="#i-flag"/></svg></span>
+            <h3>赛道竞速</h3>
+            <p>红白路肩标出赛道边界，沙石扬尘、湿地溅水花；任何名次都有正向收尾音，纪录保存在本机。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon tone-teal" aria-hidden="true"><svg class="icon"><use href="#i-fish"/></svg></span>
+            <h3>垂钓与航海</h3>
+            <p>选钓具、配饵坠、蓄力抛投、看浮标咬钩再收线；出海越远，能遇见的鱼越珍稀，航海里程慢慢攒成徽章。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon tone-purple" aria-hidden="true"><svg class="icon"><use href="#i-book"/></svg></span>
+            <h3>图鉴科普</h3>
+            <p>184 种动植物档案含中文名、英文名、学名与科普短句；地理知识卡片、探索课堂和问答的答案都能在游戏里找到。</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon tone-gold" aria-hidden="true"><svg class="icon"><use href="#i-sun"/></svg></span>
+            <h3>昼夜与天气</h3>
+            <p>程序化天空、云纹与雨幕随昼夜和晴 / 阴 / 雨变化；夜空有卡通月亮与闪烁星星，白天则有明亮的草地与远山。</p>
+          </article>
+        </div>
+
+        <div class="care-strip">
+          <span class="feature-icon tone-green" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
+          <p><strong>给家长的一句话：</strong>无恐怖、无血腥，怪物一律可爱化、小型化；大熊猫、金丝猴、朱鹮、白头海雕、北极熊与袋鼠是受保护动物，游戏机制里不能伤害。全部单机离线，不申请网络权限，不收集儿童信息。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="data" aria-labelledby="data-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">关键数字</p>
+          <h2 id="data-title">一颗足够探索的方块星球</h2>
+          <p class="section-desc">以下数字均来自当前工程代码与设计文档；测试基线对应决策记录 D-099（77 探针 / 3074 PASS）。</p>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><strong>128 <span>km</span></strong><p>每区域 128 km × 128 km（1 格 = 1 m，软边界 ±64000 格）</p></div>
+          <div class="stat-card"><strong>11 <span>区域</span></strong><p>七大洲 + 四大洋，每区独立地貌、天空与生物</p></div>
+          <div class="stat-card"><strong>336 <span>m</span></strong><p>大陆机场跑道长度（26 m 宽，含导航灯与机库）</p></div>
+          <div class="stat-card"><strong>9 <span>赛道</span></strong><p>6 种地形材质、4 台玩家赛车、4 档机器人难度</p></div>
+          <div class="stat-card"><strong>20 <span>种</span></strong><p>可钓鱼种，分属 4 大海域鱼类收集册</p></div>
+          <div class="stat-card"><strong>184 <span>种</span></strong><p>生物图鉴条目（含学名与科普短句）</p></div>
+          <div class="stat-card"><strong>33 <span>张</span></strong><p>地理知识卡片，每区域 3 张</p></div>
+          <div class="stat-card"><strong>3074 <span>PASS</span></strong><p>77 探针全绿，0 FAIL（D-099 基线）</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="about" aria-labelledby="about-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">平台与操作</p>
+          <h2 id="about-title">在平板、手机或电脑上都顺手</h2>
+        </div>
+
+        <div class="about-grid">
+          <article class="about-card">
+            <span class="feature-icon tone-blue" aria-hidden="true"><svg class="icon"><use href="#i-device"/></svg></span>
+            <h3>运行平台</h3>
+            <ul>
+              <li>Android 手机 / 平板：目标 ≥ 30 FPS（3D 缩放 0.75）</li>
+              <li>桌面端：目标 ≥ 60 FPS，键鼠操作完整</li>
+              <li>Godot 4.6.3 Mobile 渲染器，GDScript 编写</li>
+            </ul>
+          </article>
+          <article class="about-card">
+            <span class="feature-icon tone-green" aria-hidden="true"><svg class="icon"><use href="#i-globe"/></svg></span>
+            <h3>单机离线</h3>
+            <ul>
+              <li>无联网、无联机、无排行榜、无云存档</li>
+              <li>不申请网络权限，仅本地存储用于离线存档</li>
+              <li>无内购、无广告、不收集儿童个人信息</li>
+            </ul>
+          </article>
+          <article class="about-card">
+            <span class="feature-icon tone-orange" aria-hidden="true"><svg class="icon"><use href="#i-control"/></svg></span>
+            <h3>操作方式</h3>
+            <ul>
+              <li>触屏：虚拟摇杆 + 右侧滑动视角 + 动作按钮与快捷栏</li>
+              <li>飞行 / 竞速自动切换专属触控层，竞速支持自动油门</li>
+              <li>键鼠：WASD 移动、F1 说明书、M 地球地图、F2 生物图鉴</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-cube"/></svg></span>
+        <div>
+          <strong>方块星球 · BLOCK PLANET</strong>
+          <p>基于 Godot 4.6.3（Mobile 渲染器）与 GDScript 开发的儿童向体素沙盒，源码开放，欢迎查看与交流。</p>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/jinliangliu/block-planet" target="_blank" rel="noopener noreferrer">
+          <svg class="icon btn-icon" aria-hidden="true"><use href="#i-github"/></svg> GitHub 仓库
+        </a>
+        <a href="https://jinliangliu.github.io/block-planet" target="_blank" rel="noopener noreferrer">
+          <svg class="icon btn-icon" aria-hidden="true"><use href="#i-globe"/></svg> 本站地址
+        </a>
+      </div>
+      <p class="footer-bottom">面向 6–12 岁儿童与家长 · 单机离线 · 无广告、无内购、不收集个人信息</p>
+    </div>
+  </footer>
+
+  <noscript>
+    <div class="noscript-tip" role="status">
+      已关闭 JavaScript：页面文字内容仍可正常阅读，视频会按浏览器默认策略自动静音循环播放，播放 / 暂停按钮与视口省电策略暂不可用。
+    </div>
+  </noscript>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
